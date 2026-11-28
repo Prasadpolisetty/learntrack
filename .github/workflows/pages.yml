@@ -18,6 +18,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check local MySQL API
+        run: npm install && node --check server.js
+        working-directory: api
       - run: npm install
       - name: Build app
         run: npm run build
