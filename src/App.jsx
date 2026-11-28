@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createClient } from "@supabase/supabase-js";
 import heroBackground from "./learntrack-hero.webp";
 import {
   Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen,
@@ -76,6 +77,10 @@ const projectTasks = [
 ];
 
 const STORAGE_KEY = "learntrack-progress-v1";
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl,supabaseAnonKey) : null;
+const progressStorageKey = userId => userId ? `${STORAGE_KEY}:${userId}` : STORAGE_KEY;
 const chapters = [
   {key:"SQL",number:"01",name:"SQL Learning",range:"DAYS 01–07",description:"Query data with confidence.",icon:Database},
   {key:"Python",number:"02",name:"Python Foundations",range:"DAYS 08–14",description:"Learn Python and core programming.",icon:Code2},
@@ -90,8 +95,8 @@ const navItems = [
   ["progress","Progress",Activity]
 ];
 
-function readSaved() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
+function readSaved(userId) {
+  try { return JSON.parse(localStorage.getItem(progressStorageKey(userId)) || "{}"); }
   catch { return {}; }
 }
 function mergeProgress(current,incoming) {
@@ -126,7 +131,70 @@ function App() {
   const [toast,setToast] = useState("");
   const [confirmReset,setConfirmReset] = useState(false);
   const [pendingImport,setPendingImport] = useState(null);
-  useEffect(() => { localStorage.setItem(STORAGE_KEY,JSON.stringify(progress)); },[progress]);
+  const [user,setUser] = useState(null);
+  const [authLoading,setAuthLoading] = useState(Boolean(supabase));
+  const [authReady,setAuthReady] = useState(false);
+  const [syncStatus,setSyncStatus] = useState(supabase?"checking":"setup");
+  const [authModal,setAuthModal] = useState(false);
+  const [authMode,setAuthMode] = useState("login");
+  const [authEmail,setAuthEmail] = useState("");
+  const [authPassword,setAuthPassword] = useState("");
+  const [authMessage,setAuthMessage] = useState("");
+  const [authBusy,setAuthBusy] = useState(false);
+
+  useEffect(() => {
+    if(!supabase){setAuthLoading(false);setSyncStatus("setup");return;}
+    let active=true;
+    supabase.auth.getSession().then(({data:{session},error})=>{
+      if(!active)return;
+      if(error)setSyncStatus("error");
+      setUser(session?.user||null);
+      setAuthLoading(false);
+    }).catch(()=>{if(active){setAuthLoading(false);setSyncStatus("error");}});
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
+      setUser(session?.user||null);
+      if(!session){setProgress(readSaved());setAuthReady(false);}
+      setAuthLoading(false);
+    });
+    return ()=>{active=false;subscription.unsubscribe();};
+  },[]);
+
+  useEffect(() => {
+    if(authLoading)return;
+    if(!supabase||!user){setAuthReady(false);setSyncStatus(supabase?"local":"setup");return;}
+    let active=true;
+    setAuthReady(false);setSyncStatus("syncing");
+    const localProgress=mergeProgress(readSaved(user.id),readSaved());
+    supabase.from("user_progress").select("progress").eq("user_id",user.id).maybeSingle()
+      .then(({data,error})=>{
+        if(error)throw error;
+        const merged=mergeProgress(data?.progress||{},localProgress);
+        if(active){
+          localStorage.removeItem(STORAGE_KEY);
+          setProgress(merged);setAuthReady(true);setSyncStatus("synced");
+        }
+      })
+      .catch(()=>{if(active){setAuthReady(true);setSyncStatus("error");}});
+    return ()=>{active=false;};
+  },[user,authLoading]);
+
+  useEffect(() => {
+    if(user)localStorage.setItem(progressStorageKey(user.id),JSON.stringify(progress));
+    else if(!authLoading)localStorage.setItem(STORAGE_KEY,JSON.stringify(progress));
+  },[progress,user,authLoading]);
+
+  useEffect(() => {
+    if(!supabase||!user||!authReady)return;
+    const timer=window.setTimeout(async()=>{
+      setSyncStatus("syncing");
+      const {error}=await supabase.from("user_progress").upsert(
+        {user_id:user.id,progress,updated_at:new Date().toISOString()},
+        {onConflict:"user_id"}
+      );
+      setSyncStatus(error?"error":"synced");
+    },700);
+    return ()=>window.clearTimeout(timer);
+  },[progress,user,authReady]);
 
   const completedDays = roadmap.filter((_,i) => !!progress[i]?.done).length;
   const completedTasks = roadmap.reduce((sum,day,i) => sum + day[4].filter((_,j) => !!progress[i]?.tasks?.[j]).length,0);
@@ -176,6 +244,29 @@ function App() {
     notify(mode==="merge"?"Backup merged with saved progress":"Backup replaced saved progress");
   };
   const resetProgress = () => {setProgress({});setConfirmReset(false);notify("Progress has been reset");};
+  const submitAuth = async event => {
+    event.preventDefault();
+    if(!supabase){setAuthMessage("Login is not connected yet. Follow the Supabase setup guide to enable account sync.");return;}
+    setAuthBusy(true);setAuthMessage("");
+    try{
+      const result=authMode==="signup"
+        ? await supabase.auth.signUp({email:authEmail.trim(),password:authPassword})
+        : await supabase.auth.signInWithPassword({email:authEmail.trim(),password:authPassword});
+      if(result.error)throw result.error;
+      if(authMode==="signup"&&!result.data.session){
+        setAuthMessage("Check your inbox to confirm your email, then return here to log in.");
+      }else{
+        setAuthModal(false);setAuthPassword("");notify(authMode==="signup"?"Account created":"Welcome back");
+      }
+    }catch(error){setAuthMessage(error.message||"We couldn't sign you in. Please try again.");}
+    finally{setAuthBusy(false);}
+  };
+  const signOut = async () => {
+    setProgress({});
+    if(supabase)await supabase.auth.signOut();
+    setUser(null);setAuthReady(false);setSyncStatus(supabase?"local":"setup");
+    notify("Signed out");
+  };
   const filteredDays = useMemo(() => roadmap.map((day,index)=>({day,index})).filter(({day}) =>
     (filter==="All" || day[0]===filter) && (day[2]+" "+day[3]).toLowerCase().includes(search.toLowerCase())
   ),[filter,search]);
@@ -193,6 +284,9 @@ function App() {
         {navItems.map(([id,label,Icon])=><button key={id} className={page===id?"nav-tab nav-tab-active":"nav-tab"} onClick={()=>navigate(id)}><Icon size={15}/>{label}</button>)}
       </nav>
       <div className="header-tools">
+        <button className="account-button" onClick={()=>user?signOut():(setAuthMessage(""),setAuthModal(true))} disabled={authLoading}>
+          {user?<><CheckCircle2 size={15}/><span>Sign out</span></>:<><Target size={15}/><span>{supabase?"Log in":"Set up login"}</span></>}
+        </button>
         <button className="tool-button export-button" onClick={exportProgress}><ArrowDownToLine size={15}/><span>Export</span></button>
         <label className="tool-button import-button"><ArrowUpRight size={15}/><span>Import</span><input type="file" accept=".json,application/json" onChange={importProgress}/></label>
       </div>
@@ -215,7 +309,7 @@ function App() {
         <div className="roadmap-overview glass-panel">
           <div className="roadmap-overview-number"><strong>{completedDays.toString().padStart(2,"0")}</strong><span>/ 30 DAYS</span></div>
           <div className="roadmap-overview-bar"><div className="overview-bar-top"><b>{percent}% completed</b><span>{completedTasks} of {totalTasks} tasks checked</span></div><div className="progress-line"><span style={{width:percent+"%"}}/></div></div>
-          <div className="roadmap-overview-note"><span className="pulse-dot"/>Your progress is saved on this device</div>
+          <div className="roadmap-overview-note"><span className="pulse-dot"/>{user?(syncStatus==="error"?"Sync paused. Your local progress is safe.":"Progress syncs to your LearnTrack account."):"Your progress is saved on this device"}</div>
         </div>
         <div className="lesson-toolbar">
           <div className="filter-list">{["All","SQL","Python","Analysis","Project"].map(item=><button key={item} className={filter===item?"filter-button filter-active":"filter-button"} onClick={()=>setFilter(item)}>{item==="All"?"All days":item==="Analysis"?"Data analysis":item==="Project"?"Portfolio":item}</button>)}</div>
@@ -306,6 +400,14 @@ function App() {
 
     <footer className="site-footer"><a className="footer-brand" href="#top" onClick={e=>{e.preventDefault();navigate("overview");}}>learntrack<span>.</span></a><span>Made for steady progress, not perfect streaks.</span><div><span>30 DAYS</span><i/> <span>SQL + PYTHON</span></div></footer>
 
+    {authModal&&<div className="modal-backdrop" onClick={()=>setAuthModal(false)}><form className="confirm-dialog auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title" onSubmit={submitAuth} onClick={e=>e.stopPropagation()}>
+      <button className="auth-close" type="button" onClick={()=>setAuthModal(false)} aria-label="Close login dialog"><X size={18}/></button>
+      <span className="confirm-icon"><Target size={19}/></span>
+      <span className="eyebrow">{supabase?"LEARNTRACK ACCOUNT":"ACCOUNT SYNC SETUP"}</span>
+      <h3 id="auth-title">{supabase?(authMode==="login"?"Welcome back":"Create your account"):"Connect your learning progress"}</h3>
+      {!supabase?<><p>Login and cross-device progress sync need a Supabase project. Follow the setup guide, then add its project URL and public anon key as GitHub Actions variables.</p><a className="jade-button auth-guide-link" href="https://github.com/Prasadpolisetty/learntrack/blob/main/SUPABASE_SETUP.md" target="_blank" rel="noreferrer">Open setup guide <ArrowUpRight size={15}/></a><p className="auth-footnote">Your current progress continues to save in this browser.</p></>
+      :<><label className="auth-field">Email<input type="email" autoComplete="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="you@example.com"/></label><label className="auth-field">Password<input type="password" autoComplete={authMode==="login"?"current-password":"new-password"} minLength={8} required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="At least 8 characters"/></label>{authMessage&&<p className="auth-message" role="status">{authMessage}</p>}<button className="jade-button auth-submit" type="submit" disabled={authBusy}>{authBusy?"Please wait…":authMode==="login"?"Log in":"Create account"}</button><button className="text-action auth-switch" type="button" onClick={()=>{setAuthMode(authMode==="login"?"signup":"login");setAuthMessage("");}}>{authMode==="login"?"New to LearnTrack? Create an account":"Already have an account? Log in"}</button><p className="auth-footnote">Your progress syncs securely to your own LearnTrack account.</p></>}
+    </form></div>}
     {pendingImport&&<div className="modal-backdrop" onClick={()=>setPendingImport(null)}><div className="confirm-dialog import-dialog" role="dialog" aria-modal="true" aria-labelledby="import-title" aria-describedby="import-description" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Escape")setPendingImport(null);}}><span className="confirm-icon"><ArrowUpRight size={19}/></span><h3 id="import-title">Import progress backup?</h3><p id="import-description"><strong>{pendingImport.fileName}</strong> contains {pendingImport.days} completed days and {pendingImport.tasks} checked lesson tasks. This browser has {completedDays} completed days and {completedTasks} checked lesson tasks. Merge keeps checked tasks from either version; replace uses only this backup.</p><div className="import-choice-row"><button className="soft-button" onClick={()=>applyImport("merge")}>Merge checked tasks</button><button className="jade-button" onClick={()=>applyImport("replace")}>Replace saved progress</button></div><button className="text-action import-cancel" onClick={()=>setPendingImport(null)}>Cancel</button></div></div>}
     {confirmReset&&<div className="modal-backdrop" onClick={()=>setConfirmReset(false)}><div className="confirm-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><span className="confirm-icon"><RotateCcw size={19}/></span><h3>Start with a clean slate?</h3><p>This clears completed days, tasks and portfolio steps saved in this browser. Export a backup first if you may need it.</p><div><button className="soft-button" onClick={()=>setConfirmReset(false)}>Keep my progress</button><button className="jade-button" onClick={resetProgress}>Reset progress</button></div></div></div>}
     {toast&&<div className="toast-message"><CheckCircle2 size={16}/>{toast}</div>}
