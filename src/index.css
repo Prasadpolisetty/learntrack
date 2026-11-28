@@ -2213,3 +2213,56 @@ body {
 .site-shell .course-bottom-note p>b{color:#27382d}
 @media(max-width:920px){.site-shell .course-workspace{grid-template-columns:minmax(0,1fr)}.site-shell .course-sidebar{position:static;max-height:none}.site-shell .course-lesson-list{display:flex;overflow-x:auto;padding-bottom:3px}.site-shell .course-lesson-link{min-width:230px;max-width:260px}.site-shell .course-sidebar-head{padding-bottom:9px}}
 @media(max-width:760px){.site-shell .course-summary{align-items:flex-start;flex-direction:column;gap:12px;padding:16px}.site-shell .course-summary-meter{width:100%}.site-shell .course-lesson-panel{padding:17px}.site-shell .course-lesson-heading{align-items:flex-start;flex-direction:column}.site-shell .course-objective{display:grid;gap:3px}.site-shell .course-hint-row{flex-direction:column}.site-shell .course-hint-row>span{max-width:none}.site-shell .course-sidebar{padding:12px 8px}.site-shell .course-lesson-link{min-width:215px}.site-shell .main-nav{justify-content:flex-start;overflow-x:auto;scrollbar-width:none}.site-shell .main-nav::-webkit-scrollbar{display:none}.site-shell .main-nav .nav-tab{flex:0 0 auto;white-space:nowrap}}
+
+
+/* Keep course copy crisp over the site-wide study photo */
+.site-shell .course-page .page-intro h1{color:#f5f8f6}
+.site-shell .course-page .page-intro h1 span{color:#78dbaa}
+.site-shell .course-page .page-intro p{color:#d1ddd5}
+.site-shell .course-page .eyebrow{color:#a9d9bd}
+.site-shell .course-page .course-summary,.site-shell .course-page .course-sidebar,.site-shell .course-page .course-lesson-panel,.site-shell .course-page .course-bottom-note{background:rgba(12,18,15,.88);border:1px solid rgba(255,255,255,.15);outline:0;box-shadow:0 18px 58px rgba(0,0,0,.18);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}
+.site-shell .course-page .course-summary-copy>strong{color:#f3f6f4}
+.site-shell .course-page .course-summary-copy>span:last-child{color:#c1ccc4}
+.site-shell .course-page .course-summary-meter>b{color:#a7edc4}
+.site-shell .course-page .course-sidebar-head>b{color:#c0ccc4}
+.site-shell .course-page .course-lesson-link{color:#e4ebe6}
+.site-shell .course-page .course-lesson-link:hover{background:rgba(255,255,255,.07)}
+.site-shell .course-page .course-lesson-active{background:rgba(21,150,107,.2);border-color:rgba(113,222,165,.35)}
+.site-shell .course-page .course-lesson-check{border-color:rgba(255,255,255,.23);color:#a8b7ad}
+.site-shell .course-page .course-lesson-done{background:rgba(21,150,107,.23);border-color:rgba(113,222,165,.42);color:#9aeabc}
+.site-shell .course-page .course-lesson-copy small{color:#aebdb3}
+.site-shell .course-page .course-lesson-copy strong{color:#f2f6f3}
+.site-shell .course-page .course-lesson-heading .course-level{background:rgba(21,150,107,.2);color:#a5edc4}
+.site-shell .course-page .course-lesson-heading .course-time{background:rgba(255,255,255,.08);color:#c9d4cd}
+.site-shell .course-page .course-index{color:#bcc9c1}
+.site-shell .course-page .course-lesson-panel>h2{color:#f5f8f6}
+.site-shell .course-page .course-objective{color:#d4ded7}
+.site-shell .course-page .course-objective>b{color:#9ce8bb}
+.site-shell .course-page .course-explanation{background:rgba(255,255,255,.07);border-left-color:#48c887}
+.site-shell .course-page .course-explanation p{color:#e0e8e3}
+.site-shell .course-page .course-example-label,.site-shell .course-page .practice-heading{color:#e0e8e3}
+.site-shell .course-page .course-reset-query{background:rgba(255,255,255,.09);color:#d0dad3}
+.site-shell .course-page .course-reset-query:hover{background:rgba(21,150,107,.23);color:#b7f2ce}
+.site-shell .course-page .course-challenge{color:#e0e8e3}
+.site-shell .course-page .sql-editor-label{color:#c9d4cd}
+.site-shell .course-page .sql-editor{background:#101814;border-color:rgba(255,255,255,.16);color:#e2f5e8}
+.site-shell .course-page .sql-editor:focus{border-color:#45c888}
+.site-shell .course-page .sql-editor-footer>span{color:#b6c3ba}
+.site-shell .course-page .practice-tables{color:#c0ccc4}
+.site-shell .course-page .practice-tables>b{color:#e4ebe6}
+.site-shell .course-page .practice-tables code{color:#9be9bb}
+.site-shell .course-page .sql-feedback{background:rgba(255,255,255,.08);color:#e1e9e4}
+.site-shell .course-page .sql-feedback-success{background:rgba(21,150,107,.2);color:#a8efc4}
+.site-shell .course-page .sql-feedback-error{background:rgba(174,64,46,.2);color:#ffc0b6}
+.site-shell .course-page .sql-result-wrap{border-color:rgba(255,255,255,.16)}
+.site-shell .course-page .sql-result-table th{background:#25332b;color:#eaf1ec}
+.site-shell .course-page .sql-result-table td{color:#e0e8e3}
+.site-shell .course-page .sql-result-table td,.site-shell .course-page .sql-result-table th{border-bottom-color:rgba(255,255,255,.1)}
+.site-shell .course-page .course-hint-row{color:#c5d0c8;border-top-color:rgba(255,255,255,.14)}
+.site-shell .course-page .course-hint-row>span>b{color:#f0f4f1}
+.site-shell .course-page .course-hint-row .text-action{color:#b7eccb}
+.site-shell .course-page .course-completed-note{color:#9ce8bb}
+.site-shell .course-page .course-bottom-note{border-color:rgba(113,222,165,.22)}
+.site-shell .course-page .course-bottom-note>span{color:#90e4b1}
+.site-shell .course-page .course-bottom-note p{color:#d1ddd5}
+.site-shell .course-page .course-bottom-note p>b{color:#f2f6f3}
