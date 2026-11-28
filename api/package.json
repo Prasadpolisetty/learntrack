@@ -1,0 +1,18 @@
+{
+  "name": "learntrack-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted LearnTrack accounts and progress API",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "latest",
+    "cors": "latest",
+    "express": "latest",
+    "express-rate-limit": "latest",
+    "helmet": "latest",
+    "jsonwebtoken": "latest",
+    "pg": "latest"
+  }
+}
