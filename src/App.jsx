@@ -272,6 +272,12 @@ function App() {
             <span className="resource-stage">{item.stage}</span><strong>{item.title}</strong><p>{item.detail}</p><span className="resource-open">Open simulation <ArrowUpRight size={14}/></span>
           </a>)}
         </div>
+        <div className="resource-section-head"><div><h2>DataCamp career track</h2><p>A structured SQL path for aspiring associate data analysts.</p></div><span className="subtle-count">39 HOURS · 11 COURSES</span></div>
+        <a className="resource-feature glass-panel datacamp-track-card" href="https://www.datacamp.com/tracks/associate-data-analyst-in-sql" target="_blank" rel="noreferrer">
+          <div className="resource-feature-icon"><GraduationCap size={24}/></div>
+          <div><span className="eyebrow">ASSOCIATE DATA ANALYST IN SQL</span><h2>Build job-ready SQL skills</h2><p>Practice querying, joining, cleaning and analyzing real-world data. No prior coding experience required.</p><span className="resource-open">View DataCamp track <ArrowUpRight size={14}/></span></div>
+          <div className="feature-count"><strong>11</strong><span>COURSES</span></div>
+        </a>
         <div className="resource-section-head"><div><span className="eyebrow">ALL MATERIALS</span><h2>Explore the shelf</h2></div><span className="subtle-count">{resources.length} RESOURCES</span></div>
         <div className="resource-grid">
           {resources.map((item,index)=><a className="resource-tile" key={item.url} href={item.url} target="_blank" rel="noreferrer">
