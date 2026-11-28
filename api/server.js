@@ -1,12 +1,13 @@
+const crypto = require("crypto");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { rateLimit } = require("express-rate-limit");
-const { Pool } = require("pg");
+const mysql = require("mysql2/promise");
 
-const required = ["DATABASE_URL", "JWT_SECRET"];
+const required = ["MYSQL_USER", "MYSQL_DATABASE", "JWT_SECRET"];
 for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing required environment variable: ${key}`);
 }
@@ -15,9 +16,16 @@ if (process.env.JWT_SECRET.length < 32) {
 }
 
 const app = express();
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_SSL === "true" ? { rejectUnauthorized: false } : undefined
+const pool = mysql.createPool({
+  host: process.env.MYSQL_HOST || "127.0.0.1",
+  port: Number(process.env.MYSQL_PORT || 3306),
+  user: process.env.MYSQL_USER,
+  password: process.env.MYSQL_PASSWORD || "",
+  database: process.env.MYSQL_DATABASE,
+  waitForConnections: true,
+  connectionLimit: 10,
+  charset: "utf8mb4",
+  decimalNumbers: true
 });
 const allowedOrigins = new Set([
   "https://prasadpolisetty.github.io",
@@ -69,17 +77,22 @@ function requireAccount(req, res, next) {
 async function start() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS accounts (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      email TEXT NOT NULL UNIQUE,
-      password_hash TEXT NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
-    CREATE TABLE IF NOT EXISTS user_progress (
-      user_id UUID PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
-      progress JSONB NOT NULL DEFAULT '{}'::jsonb,
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
+      id CHAR(36) NOT NULL PRIMARY KEY,
+      email VARCHAR(254) NOT NULL UNIQUE,
+      password_hash VARCHAR(255) NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_progress (
+      user_id CHAR(36) NOT NULL PRIMARY KEY,
+      progress JSON NOT NULL,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      CONSTRAINT user_progress_account_fk
+        FOREIGN KEY (user_id) REFERENCES accounts(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  await pool.query("SELECT 1");
 
   app.get("/api/health", (_req, res) => res.json({ ok: true, service: "LearnTrack API" }));
 
@@ -93,14 +106,15 @@ async function start() {
       if (password.length < 8 || password.length > 128) {
         return res.status(400).json({ error: "Choose a password between 8 and 128 characters." });
       }
+      const account = { id: crypto.randomUUID(), email };
       const passwordHash = await bcrypt.hash(password, 12);
-      const { rows } = await pool.query(
-        "INSERT INTO accounts (email, password_hash) VALUES ($1, $2) RETURNING id, email",
-        [email, passwordHash]
+      await pool.execute(
+        "INSERT INTO accounts (id, email, password_hash) VALUES (?, ?, ?)",
+        [account.id, account.email, passwordHash]
       );
-      return res.status(201).json(issueToken(rows[0]));
+      return res.status(201).json(issueToken(account));
     } catch (error) {
-      if (error.code === "23505") return res.status(409).json({ error: "An account with that email already exists." });
+      if (error.code === "ER_DUP_ENTRY") return res.status(409).json({ error: "An account with that email already exists." });
       return next(error);
     }
   });
@@ -109,8 +123,8 @@ async function start() {
     try {
       const email = String(req.body?.email || "").trim().toLowerCase();
       const password = String(req.body?.password || "");
-      const { rows } = await pool.query(
-        "SELECT id, email, password_hash FROM accounts WHERE email = $1",
+      const [rows] = await pool.execute(
+        "SELECT id, email, password_hash FROM accounts WHERE email = ? LIMIT 1",
         [email]
       );
       const account = rows[0];
@@ -127,8 +141,8 @@ async function start() {
 
   app.get("/api/progress", requireAccount, async (req, res, next) => {
     try {
-      const { rows } = await pool.query(
-        "SELECT progress, updated_at FROM user_progress WHERE user_id = $1",
+      const [rows] = await pool.execute(
+        "SELECT progress, updated_at FROM user_progress WHERE user_id = ?",
         [req.account.id]
       );
       return res.json({ progress: rows[0]?.progress || {}, updatedAt: rows[0]?.updated_at || null });
@@ -146,15 +160,12 @@ async function start() {
       if (Buffer.byteLength(JSON.stringify(progress), "utf8") > 500_000) {
         return res.status(413).json({ error: "This progress backup is too large." });
       }
-      const { rows } = await pool.query(
-        `INSERT INTO user_progress (user_id, progress, updated_at)
-         VALUES ($1, $2::jsonb, now())
-         ON CONFLICT (user_id) DO UPDATE
-         SET progress = EXCLUDED.progress, updated_at = now()
-         RETURNING updated_at`,
-        [req.account.id, JSON.stringify(progress)]
+      await pool.execute(
+        `INSERT INTO user_progress (user_id, progress) VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE progress = ?, updated_at = CURRENT_TIMESTAMP`,
+        [req.account.id, JSON.stringify(progress), JSON.stringify(progress)]
       );
-      return res.json({ ok: true, updatedAt: rows[0].updated_at });
+      return res.json({ ok: true, updatedAt: new Date().toISOString() });
     } catch (error) {
       return next(error);
     }
@@ -167,7 +178,8 @@ async function start() {
   });
 
   const port = Number(process.env.PORT || 10000);
-  app.listen(port, "0.0.0.0", () => console.log(`LearnTrack API listening on ${port}`));
+  const host = process.env.HOST || "127.0.0.1";
+  app.listen(port, host, () => console.log(`LearnTrack API listening on ${host}:${port}`));
 }
 
 start().catch(error => {
