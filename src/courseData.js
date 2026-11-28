@@ -93,7 +93,7 @@ export const courseLessons = [
     hint:"Join customer id to orders.customer_id, sum net sales, exclude returned orders and sort with LIMIT 3.",
     solution:"SELECT c.name, ROUND(SUM(o.quantity * o.unit_price * (1 - o.discount)), 2) AS revenue FROM customers c INNER JOIN orders o ON o.customer_id = c.id WHERE o.status = 'Shipped' GROUP BY c.id, c.name ORDER BY revenue DESC LIMIT 3;",
     expectedColumns:["name","revenue"],
-    expectedRows:[["Cedar Group",552],["Alder Co",480],["Elm Studio",345]]
+    expectedRows:[["Cedar Group",648],["Alder Co",480],["Elm Studio",345]]
   },
   {
     id:"left-joins", level:"Intermediate", title:"Keep unmatched records with LEFT JOIN", time:"22 min",
@@ -129,7 +129,7 @@ export const courseLessons = [
     hint:"Use a subquery in WHERE that computes AVG(quantity * unit_price * (1 - discount)).",
     solution:"SELECT id, ROUND(quantity * unit_price * (1 - discount), 2) AS net_sales FROM orders WHERE quantity * unit_price * (1 - discount) > (SELECT AVG(quantity * unit_price * (1 - discount)) FROM orders) ORDER BY id;",
     expectedColumns:["id","net_sales"],
-    expectedRows:[[1001,270],[1002,340],[1003,399],[1011,300]]
+    expectedRows:[[1001,270],[1002,340],[1003,399],[1006,210],[1011,300]]
   },
   {
     id:"ctes", level:"Advanced", title:"Break analysis into steps with CTEs", time:"25 min",
@@ -177,7 +177,7 @@ export const courseLessons = [
     hint:"Join customers to orders, filter to Shipped, sum the discounted line sales, group by customer, and limit to two.",
     solution:"SELECT c.name, ROUND(SUM(o.quantity * o.unit_price * (1 - o.discount)), 2) AS revenue FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.status = 'Shipped' GROUP BY c.id, c.name ORDER BY revenue DESC LIMIT 2;",
     expectedColumns:["name","revenue"],
-    expectedRows:[["Cedar Group",552],["Alder Co",480]]
+    expectedRows:[["Cedar Group",648],["Alder Co",480]]
   }
 ];
 
