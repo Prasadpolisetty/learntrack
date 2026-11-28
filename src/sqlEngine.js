@@ -7,7 +7,6 @@ export function getCourseDatabase() {
   if (!databasePromise) {
     databasePromise = initSqlJs({ locateFile: () => wasmUrl }).then(SQL => {
       const db = new SQL.Database();
-      db.run("PRAGMA query_only = ON;");
       db.run(`CREATE TABLE customers (
         id INTEGER PRIMARY KEY, name TEXT NOT NULL, city TEXT NOT NULL, region TEXT NOT NULL
       )`);
@@ -40,6 +39,7 @@ export function getCourseDatabase() {
       const insertOrder = db.prepare("INSERT INTO orders (id,order_date,customer_id,product,category,quantity,unit_price,discount,status) VALUES (?,?,?,?,?,?,?,?,?)");
       orderRows.forEach(row => insertOrder.run(row));
       insertOrder.free();
+      db.run("PRAGMA query_only = ON;");
       return db;
     });
   }
