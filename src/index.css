@@ -2121,3 +2121,24 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Account access and cross-device progress sync */
+.site-shell .account-button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:8px 11px;border:1px solid rgba(21,150,107,.2);border-radius:999px;background:rgba(255,255,255,.64);color:var(--jade-dark);font-size:10px;font-weight:700;white-space:nowrap;transition:background .2s,border-color .2s,transform .2s}
+.site-shell .account-button:hover{background:rgba(21,150,107,.1);border-color:rgba(21,150,107,.35)}
+.site-shell .account-button:active{transform:scale(.97)}
+.site-shell .account-button:disabled{opacity:.55;cursor:wait}
+.site-shell .auth-dialog{position:relative;width:min(430px,calc(100% - 32px));padding:34px 30px 27px}
+.site-shell .auth-dialog>.eyebrow{display:block;margin:0 0 10px}
+.site-shell .auth-dialog h3{margin:0 28px 9px 0}
+.site-shell .auth-dialog>p{font-size:13px;line-height:1.65}
+.site-shell .auth-close{position:absolute;top:15px;right:15px;width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:rgba(255,255,255,.68);color:#526258}
+.site-shell .auth-close:hover{background:var(--jade-pale);color:var(--jade-dark)}
+.site-shell .auth-field{display:grid;gap:7px;margin-top:15px;color:#526258;font-size:11px;font-weight:700}
+.site-shell .auth-field input{width:100%;min-height:46px;padding:0 13px;border:1px solid rgba(39,75,57,.17);border-radius:12px;background:rgba(255,255,255,.75);color:var(--ink);font-size:14px;outline:none}
+.site-shell .auth-field input:focus{border-color:rgba(21,150,107,.65);box-shadow:0 0 0 3px rgba(21,150,107,.1)}
+.site-shell .auth-submit,.site-shell .auth-guide-link{width:100%;justify-content:center;margin-top:18px;min-height:46px}
+.site-shell .auth-switch{width:100%;justify-content:center;margin-top:12px}
+.site-shell .auth-footnote{margin:16px 0 0!important;padding-top:13px;border-top:1px solid var(--line);font-size:11px!important;color:#758179}
+.site-shell .auth-message{padding:10px 12px;border-radius:10px;background:rgba(255,239,218,.65);color:#815522;font-size:12px!important}
+@media(max-width:760px){.site-shell .header-tools{min-width:0}.site-shell .account-button{padding:8px 9px}.site-shell .account-button span{display:none}.site-shell .auth-dialog{padding:30px 22px 23px}}
