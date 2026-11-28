@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { createClient } from "@supabase/supabase-js";
 import heroBackground from "./learntrack-hero.webp";
+import CoursePage from "./CoursePage";
 import {
   Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen,
   BookOpenCheck, CalendarDays, Check, CheckCircle2, ChevronDown,
@@ -77,9 +77,16 @@ const projectTasks = [
 ];
 
 const STORAGE_KEY = "learntrack-progress-v1";
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl,supabaseAnonKey) : null;
+const apiBaseUrl = (import.meta.env.VITE_LEARNTRACK_API_URL || "").replace(/\/$/,"");
+const apiRequest = async (path,{method="GET",token,body}={}) => {
+  const response=await fetch(`${apiBaseUrl}${path}`,{
+    method,headers:{"Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`}:{})},
+    ...(body?{body:JSON.stringify(body)}:{})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"The LearnTrack service is unavailable.");
+  return data;
+};
 const progressStorageKey = userId => userId ? `${STORAGE_KEY}:${userId}` : STORAGE_KEY;
 const chapters = [
   {key:"SQL",number:"01",name:"SQL Learning",range:"DAYS 01–07",description:"Query data with confidence.",icon:Database},
@@ -89,6 +96,7 @@ const chapters = [
 ];
 const navItems = [
   ["overview","Dashboard",Layers3],
+  ["course","SQL Course",BookOpenCheck],
   ["roadmap","Roadmap",CalendarDays],
   ["resources","Resources",BookOpen],
   ["project","Project",Target],
@@ -119,6 +127,8 @@ function mergeProgress(current,incoming) {
     project[index]=!!current.project?.[index]||!!incoming.project?.[index];
   });
   merged.project=project;
+  merged.course=Object.fromEntries([...new Set([...Object.keys(current.course||{}),...Object.keys(incoming.course||{})])]
+    .map(id=>[id,!!current.course?.[id]||!!incoming.course?.[id]]));
   return merged;
 }
 
@@ -132,9 +142,9 @@ function App() {
   const [confirmReset,setConfirmReset] = useState(false);
   const [pendingImport,setPendingImport] = useState(null);
   const [user,setUser] = useState(null);
-  const [authLoading,setAuthLoading] = useState(Boolean(supabase));
+  const [authLoading,setAuthLoading] = useState(Boolean(apiBaseUrl));
   const [authReady,setAuthReady] = useState(false);
-  const [syncStatus,setSyncStatus] = useState(supabase?"checking":"setup");
+  const [syncStatus,setSyncStatus] = useState(apiBaseUrl?"checking":"setup");
   const [authModal,setAuthModal] = useState(false);
   const [authMode,setAuthMode] = useState("login");
   const [authEmail,setAuthEmail] = useState("");
@@ -143,32 +153,27 @@ function App() {
   const [authBusy,setAuthBusy] = useState(false);
 
   useEffect(() => {
-    if(!supabase){setAuthLoading(false);setSyncStatus("setup");return;}
+    if(!apiBaseUrl){setAuthLoading(false);setSyncStatus("setup");return;}
     let active=true;
-    supabase.auth.getSession().then(({data:{session},error})=>{
-      if(!active)return;
-      if(error)setSyncStatus("error");
-      setUser(session?.user||null);
-      setAuthLoading(false);
-    }).catch(()=>{if(active){setAuthLoading(false);setSyncStatus("error");}});
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
-      setUser(session?.user||null);
-      if(!session){setProgress(readSaved());setAuthReady(false);}
-      setAuthLoading(false);
-    });
-    return ()=>{active=false;subscription.unsubscribe();};
+    const token=sessionStorage.getItem("learntrack-session-token");
+    if(!token){setAuthLoading(false);setSyncStatus("local");return;}
+    apiRequest("/api/auth/me",{token})
+      .then(({user:account})=>{if(active)setUser(account);})
+      .catch(()=>{sessionStorage.removeItem("learntrack-session-token");})
+      .finally(()=>{if(active)setAuthLoading(false);});
+    return ()=>{active=false;};
   },[]);
 
   useEffect(() => {
     if(authLoading)return;
-    if(!supabase||!user){setAuthReady(false);setSyncStatus(supabase?"local":"setup");return;}
+    if(!apiBaseUrl||!user){setAuthReady(false);setSyncStatus(apiBaseUrl?"local":"setup");return;}
     let active=true;
     setAuthReady(false);setSyncStatus("syncing");
     const localProgress=mergeProgress(readSaved(user.id),readSaved());
-    supabase.from("user_progress").select("progress").eq("user_id",user.id).maybeSingle()
-      .then(({data,error})=>{
-        if(error)throw error;
-        const merged=mergeProgress(data?.progress||{},localProgress);
+    const token=sessionStorage.getItem("learntrack-session-token");
+    apiRequest("/api/progress",{token})
+      .then(({progress:remoteProgress})=>{
+        const merged=mergeProgress(remoteProgress||{},localProgress);
         if(active){
           localStorage.removeItem(STORAGE_KEY);
           setProgress(merged);setAuthReady(true);setSyncStatus("synced");
@@ -184,14 +189,14 @@ function App() {
   },[progress,user,authLoading]);
 
   useEffect(() => {
-    if(!supabase||!user||!authReady)return;
+    if(!apiBaseUrl||!user||!authReady)return;
     const timer=window.setTimeout(async()=>{
       setSyncStatus("syncing");
-      const {error}=await supabase.from("user_progress").upsert(
-        {user_id:user.id,progress,updated_at:new Date().toISOString()},
-        {onConflict:"user_id"}
-      );
-      setSyncStatus(error?"error":"synced");
+      try{
+        const token=sessionStorage.getItem("learntrack-session-token");
+        await apiRequest("/api/progress",{method:"PUT",token,body:{progress}});
+        setSyncStatus("synced");
+      }catch{setSyncStatus("error");}
     },700);
     return ()=>window.clearTimeout(timer);
   },[progress,user,authReady]);
@@ -246,25 +251,22 @@ function App() {
   const resetProgress = () => {setProgress({});setConfirmReset(false);notify("Progress has been reset");};
   const submitAuth = async event => {
     event.preventDefault();
-    if(!supabase){setAuthMessage("Login is not connected yet. Follow the Supabase setup guide to enable account sync.");return;}
+    if(!apiBaseUrl){setAuthMessage("LearnTrack accounts are not connected yet. Follow the API setup guide to enable account sync.");return;}
     setAuthBusy(true);setAuthMessage("");
     try{
-      const result=authMode==="signup"
-        ? await supabase.auth.signUp({email:authEmail.trim(),password:authPassword})
-        : await supabase.auth.signInWithPassword({email:authEmail.trim(),password:authPassword});
-      if(result.error)throw result.error;
-      if(authMode==="signup"&&!result.data.session){
-        setAuthMessage("Check your inbox to confirm your email, then return here to log in.");
-      }else{
-        setAuthModal(false);setAuthPassword("");notify(authMode==="signup"?"Account created":"Welcome back");
-      }
+      const result=await apiRequest(authMode==="signup"?"/api/auth/register":"/api/auth/login",{
+        method:"POST",body:{email:authEmail.trim(),password:authPassword}
+      });
+      sessionStorage.setItem("learntrack-session-token",result.token);
+      setUser(result.user);setAuthReady(false);
+      setAuthModal(false);setAuthPassword("");notify(authMode==="signup"?"LearnTrack account created":"Welcome back");
     }catch(error){setAuthMessage(error.message||"We couldn't sign you in. Please try again.");}
     finally{setAuthBusy(false);}
   };
   const signOut = async () => {
     setProgress({});
-    if(supabase)await supabase.auth.signOut();
-    setUser(null);setAuthReady(false);setSyncStatus(supabase?"local":"setup");
+    sessionStorage.removeItem("learntrack-session-token");
+    setUser(null);setAuthReady(false);setSyncStatus(apiBaseUrl?"local":"setup");
     notify("Signed out");
   };
   const filteredDays = useMemo(() => roadmap.map((day,index)=>({day,index})).filter(({day}) =>
@@ -285,7 +287,7 @@ function App() {
       </nav>
       <div className="header-tools">
         <button className="account-button" onClick={()=>user?signOut():(setAuthMessage(""),setAuthModal(true))} disabled={authLoading}>
-          {user?<><CheckCircle2 size={15}/><span>Sign out</span></>:<><Target size={15}/><span>{supabase?"Log in":"Set up login"}</span></>}
+          {user?<><CheckCircle2 size={15}/><span>Sign out</span></>:<><Target size={15}/><span>{apiBaseUrl?"Log in":"Set up login"}</span></>}
         </button>
         <button className="tool-button export-button" onClick={exportProgress}><ArrowDownToLine size={15}/><span>Export</span></button>
         <label className="tool-button import-button"><ArrowUpRight size={15}/><span>Import</span><input type="file" accept=".json,application/json" onChange={importProgress}/></label>
@@ -298,6 +300,8 @@ function App() {
         percent={percent} projectDone={projectDone} nextIndex={nextIndex} nextDay={nextDay}
         progress={progress} navigate={navigate} setFilter={setFilter} setExpanded={setExpanded}
       />}
+
+      {page==="course" && <CoursePage progress={progress} onComplete={(lessonId,done)=>setProgress(current=>({...current,course:{...current.course,[lessonId]:done}}))}/>}
 
       {page==="progress" && <ProgressPage
         completedDays={completedDays} completedTasks={completedTasks} totalTasks={totalTasks}
@@ -403,9 +407,9 @@ function App() {
     {authModal&&<div className="modal-backdrop" onClick={()=>setAuthModal(false)}><form className="confirm-dialog auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title" onSubmit={submitAuth} onClick={e=>e.stopPropagation()}>
       <button className="auth-close" type="button" onClick={()=>setAuthModal(false)} aria-label="Close login dialog"><X size={18}/></button>
       <span className="confirm-icon"><Target size={19}/></span>
-      <span className="eyebrow">{supabase?"LEARNTRACK ACCOUNT":"ACCOUNT SYNC SETUP"}</span>
-      <h3 id="auth-title">{supabase?(authMode==="login"?"Welcome back":"Create your account"):"Connect your learning progress"}</h3>
-      {!supabase?<><p>Login and cross-device progress sync need a Supabase project. Follow the setup guide, then add its project URL and public anon key as GitHub Actions variables.</p><a className="jade-button auth-guide-link" href="https://github.com/Prasadpolisetty/learntrack/blob/main/SUPABASE_SETUP.md" target="_blank" rel="noreferrer">Open setup guide <ArrowUpRight size={15}/></a><p className="auth-footnote">Your current progress continues to save in this browser.</p></>
+      <span className="eyebrow">{apiBaseUrl?"LEARNTRACK ACCOUNT":"ACCOUNT SYNC SETUP"}</span>
+      <h3 id="auth-title">{apiBaseUrl?(authMode==="login"?"Welcome back":"Create your account"):"Connect your learning progress"}</h3>
+      {!apiBaseUrl?<><p>LearnTrack accounts need a small API service. Follow the setup guide, then add its API URL as a GitHub Actions variable.</p><a className="jade-button auth-guide-link" href="https://github.com/Prasadpolisetty/learntrack/blob/main/ACCOUNT_SETUP.md" target="_blank" rel="noreferrer">Open setup guide <ArrowUpRight size={15}/></a><p className="auth-footnote">Your current progress continues to save in this browser.</p></>
       :<><label className="auth-field">Email<input type="email" autoComplete="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="you@example.com"/></label><label className="auth-field">Password<input type="password" autoComplete={authMode==="login"?"current-password":"new-password"} minLength={8} required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="At least 8 characters"/></label>{authMessage&&<p className="auth-message" role="status">{authMessage}</p>}<button className="jade-button auth-submit" type="submit" disabled={authBusy}>{authBusy?"Please wait…":authMode==="login"?"Log in":"Create account"}</button><button className="text-action auth-switch" type="button" onClick={()=>{setAuthMode(authMode==="login"?"signup":"login");setAuthMessage("");}}>{authMode==="login"?"New to LearnTrack? Create an account":"Already have an account? Log in"}</button><p className="auth-footnote">Your progress syncs securely to your own LearnTrack account.</p></>}
     </form></div>}
     {pendingImport&&<div className="modal-backdrop" onClick={()=>setPendingImport(null)}><div className="confirm-dialog import-dialog" role="dialog" aria-modal="true" aria-labelledby="import-title" aria-describedby="import-description" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Escape")setPendingImport(null);}}><span className="confirm-icon"><ArrowUpRight size={19}/></span><h3 id="import-title">Import progress backup?</h3><p id="import-description"><strong>{pendingImport.fileName}</strong> contains {pendingImport.days} completed days and {pendingImport.tasks} checked lesson tasks. This browser has {completedDays} completed days and {completedTasks} checked lesson tasks. Merge keeps checked tasks from either version; replace uses only this backup.</p><div className="import-choice-row"><button className="soft-button" onClick={()=>applyImport("merge")}>Merge checked tasks</button><button className="jade-button" onClick={()=>applyImport("replace")}>Replace saved progress</button></div><button className="text-action import-cancel" onClick={()=>setPendingImport(null)}>Cancel</button></div></div>}
