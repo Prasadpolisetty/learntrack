@@ -252,7 +252,7 @@ function App() {
   const resetProgress = () => {setProgress({});setConfirmReset(false);notify("Progress has been reset");};
   const submitAuth = async event => {
     event.preventDefault();
-    if(!apiBaseUrl){setAuthMessage("LearnTrack accounts are not connected yet. Follow the API setup guide to enable account sync.");return;}
+    if(!apiBaseUrl){setAuthMessage("The LearnTrack account service is unavailable right now. Your progress is still saved in this browser.");return;}
     setAuthBusy(true);setAuthMessage("");
     try{
       const result=await apiRequest(authMode==="signup"?"/api/auth/register":"/api/auth/login",{
