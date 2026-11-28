@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Check, CheckCircle2, ChevronRight, Circle, Code2, Play, RotateCcw, Terminal } from "lucide-react";
 import { courseLessons, practiceTables } from "./courseData";
 import { getCourseDatabase, runCourseQuery } from "./sqlEngine";
