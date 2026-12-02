@@ -1,75 +1,58 @@
-# LearnTrack accounts with your local MySQL
+# LearnTrack local accounts
 
-The website can use MySQL on your computer without Supabase. A small LearnTrack API runs beside MySQL and keeps the database private on `127.0.0.1`. To sync from the public GitHub Pages site across the internet, expose **only the API** through a stable HTTPS tunnel. Keep your computer, MySQL, API, and tunnel running while you want remote sync to work. Other devices do not need access to MySQL or to Tailscale.
+LearnTrack has its own email and password accounts. The API stores bcrypt password hashes and progress in MySQL on this computer. It does not use Supabase or a third-party sign-in provider. The API listens on `127.0.0.1`; account login and cross-device sync are available only while using the local app on this computer.
 
-## 1. Create a dedicated local MySQL database and user
+## 1. Start MySQL
 
-In MySQL Workbench or the MySQL command line, run these statements. Replace the example password with a long, unique password you keep private.
+Start the local MySQL service, then create the LearnTrack database and app account once in MySQL Workbench:
 
 ```sql
-CREATE DATABASE learntrack
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS learntrack
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-CREATE USER 'learntrack_app'@'127.0.0.1'
-  IDENTIFIED BY 'replace-with-a-long-unique-password';
+CREATE USER IF NOT EXISTS 'learntrack_app'@'127.0.0.1'
+  IDENTIFIED BY 'choose-a-long-unique-password';
 
-GRANT SELECT, INSERT, UPDATE, CREATE
-  ON learntrack.*
-  TO 'learntrack_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, CREATE, REFERENCES
+  ON learntrack.* TO 'learntrack_app'@'127.0.0.1';
 ```
 
-The API creates the two tables when it first starts. It stores password hashes and account progress; it never stores raw passwords.
+## 2. Configure and run the API
 
-## 2. Start the API on your computer
-
-From a local checkout of the LearnTrack repository:
+Open a terminal in `D:\LearnTrack\app\api`:
 
 ```powershell
-cd api
 Copy-Item .env.example .env
 npm install
 ```
 
-Edit `api/.env` with the password you set above and a new random JWT secret of at least 32 characters. Keep `.env` private; it is ignored by Git.
+Set `MYSQL_PASSWORD` to the password chosen above and set `JWT_SECRET` to a random secret of at least 32 characters in `api/.env`. Keep that file private; it is ignored by Git.
 
-Start the API:
+Run the API and leave the terminal open:
 
 ```powershell
 npm start
 ```
 
-Leave it running. It listens only on `127.0.0.1:10000`. Check it locally at `http://127.0.0.1:10000/api/health`.
+The API binds to `127.0.0.1:10000`. The first start creates its account and progress tables.
 
-## 3. Give the API a stable HTTPS address
+## 3. Run the app locally
 
-GitHub Pages is a public website, so remote browsers need an internet-reachable address for the API. One option is [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel):
+Open a second terminal in `D:\LearnTrack\app`:
 
-1. Install Tailscale on the computer running MySQL and sign in.
-2. Enable MagicDNS, HTTPS certificates, and Funnel for your tailnet.
-3. With the API still running, open another terminal and run:
+```powershell
+npm install
+npm run dev
+```
 
-   ```powershell
-   tailscale funnel 10000
-   ```
+Open the local address printed by Vite, normally `http://127.0.0.1:3000/`. The Vite development server forwards `/api` requests to the local API. Use **Log in** to create a LearnTrack account or sign in.
 
-4. Copy the HTTPS URL it prints, such as `https://your-computer.your-tailnet.ts.net`.
+The GitHub Pages copy remains available for the course and keeps progress in that browser. Its account form explains that account login is available in the local app. To log in, use the local address above while MySQL and the API are running.
 
-Funnel exposes the API to the public internet; app routes still require a LearnTrack account. Keep MySQL bound to localhost and do not expose port 3306. Anyone with the Funnel URL can reach the API's public registration and login endpoints. Tailscale's [Funnel guide](https://tailscale.com/docs/use-cases/application-testing/share-local-dev-server-with-internet) explains its access and availability behavior.
+## Data and availability
 
-## 4. Connect the live website to the API
-
-In GitHub, open **Prasadpolisetty/learntrack → Settings → Secrets and variables → Actions → Variables**. Add:
-
-| Name | Value |
-| --- | --- |
-| `VITE_LEARNTRACK_API_URL` | The HTTPS Funnel URL from step 3, without a trailing slash |
-
-Then run **Actions → Deploy LearnTrack → Run workflow**. After deployment, use **Log in** on the site to create a LearnTrack account or sign in.
-
-## Availability and recovery
-
-- Internet sync works only while your computer is awake, online, and running MySQL, the API, and the tunnel.
-- Your account data stays in local MySQL. Back up the `learntrack` database regularly; the API does not create cloud backups.
-- If the tunnel URL changes, update the GitHub Actions variable and redeploy the website.
-- Closing the browser tab signs that browser out. The app keeps a separate local progress copy and can export/import a JSON backup.
+- Account records and synced progress are stored in the local `learntrack` MySQL database.
+- The local app and API work only while this computer is on and the services are running.
+- Accounts do not sync to other devices while the API is private on this computer.
+- Use LearnTrack's export/import controls to move progress backups manually.
+- Back up the `learntrack` database regularly.

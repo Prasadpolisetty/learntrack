@@ -78,6 +78,7 @@ const projectTasks = [
 
 const STORAGE_KEY = "learntrack-progress-v1";
 const apiBaseUrl = (import.meta.env.VITE_LEARNTRACK_API_URL || "").replace(/\/$/,"");
+const apiEnabled = Boolean(apiBaseUrl || import.meta.env.DEV);
 const apiRequest = async (path,{method="GET",token,body}={}) => {
   const response=await fetch(`${apiBaseUrl}${path}`,{
     method,headers:{"Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`}:{})},
@@ -142,9 +143,9 @@ function App() {
   const [confirmReset,setConfirmReset] = useState(false);
   const [pendingImport,setPendingImport] = useState(null);
   const [user,setUser] = useState(null);
-  const [authLoading,setAuthLoading] = useState(Boolean(apiBaseUrl));
+  const [authLoading,setAuthLoading] = useState(apiEnabled);
   const [authReady,setAuthReady] = useState(false);
-  const [syncStatus,setSyncStatus] = useState(apiBaseUrl?"checking":"setup");
+  const [syncStatus,setSyncStatus] = useState(apiEnabled?"checking":"setup");
   const [authModal,setAuthModal] = useState(false);
   const [authMode,setAuthMode] = useState("login");
   const [authEmail,setAuthEmail] = useState("");
@@ -153,7 +154,7 @@ function App() {
   const [authBusy,setAuthBusy] = useState(false);
 
   useEffect(() => {
-    if(!apiBaseUrl){setAuthLoading(false);setSyncStatus("setup");return;}
+    if(!apiEnabled){setAuthLoading(false);setSyncStatus("setup");return;}
     let active=true;
     const token=sessionStorage.getItem("learntrack-session-token");
     if(!token){setAuthLoading(false);setSyncStatus("local");return;}
@@ -166,7 +167,7 @@ function App() {
 
   useEffect(() => {
     if(authLoading)return;
-    if(!apiBaseUrl||!user){setAuthReady(false);setSyncStatus(apiBaseUrl?"local":"setup");return;}
+    if(!apiEnabled||!user){setAuthReady(false);setSyncStatus(apiEnabled?"local":"setup");return;}
     let active=true;
     setAuthReady(false);setSyncStatus("syncing");
     const localProgress=mergeProgress(readSaved(user.id),readSaved());
@@ -189,7 +190,7 @@ function App() {
   },[progress,user,authLoading]);
 
   useEffect(() => {
-    if(!apiBaseUrl||!user||!authReady)return;
+    if(!apiEnabled||!user||!authReady)return;
     const timer=window.setTimeout(async()=>{
       setSyncStatus("syncing");
       try{
@@ -252,7 +253,7 @@ function App() {
   const resetProgress = () => {setProgress({});setConfirmReset(false);notify("Progress has been reset");};
   const submitAuth = async event => {
     event.preventDefault();
-    if(!apiBaseUrl){setAuthMessage("The LearnTrack account service is unavailable right now. Your progress is still saved in this browser.");return;}
+    if(!apiEnabled){setAuthMessage("Account login is available in the local LearnTrack app. This hosted copy saves progress in this browser.");return;}
     setAuthBusy(true);setAuthMessage("");
     try{
       const result=await apiRequest(authMode==="signup"?"/api/auth/register":"/api/auth/login",{
@@ -267,7 +268,7 @@ function App() {
   const signOut = async () => {
     setProgress({});
     sessionStorage.removeItem("learntrack-session-token");
-    setUser(null);setAuthReady(false);setSyncStatus(apiBaseUrl?"local":"setup");
+    setUser(null);setAuthReady(false);setSyncStatus(apiEnabled?"local":"setup");
     notify("Signed out");
   };
   const filteredDays = useMemo(() => roadmap.map((day,index)=>({day,index})).filter(({day}) =>
@@ -415,7 +416,7 @@ function App() {
       {authMessage&&<p className="auth-message" role="status">{authMessage}</p>}
       <button className="jade-button auth-submit" type="submit" disabled={authBusy}>{authBusy?"Please wait…":authMode==="login"?"Log in":"Create account"}</button>
       <button className="text-action auth-switch" type="button" onClick={()=>{setAuthMode(authMode==="login"?"signup":"login");setAuthMessage("");}}>{authMode==="login"?"New to LearnTrack? Create an account":"Already have an account? Log in"}</button>
-      <p className="auth-footnote">{apiBaseUrl?"Your progress syncs to your LearnTrack account.":"You can use LearnTrack without an account; your progress is saved in this browser."}</p>
+      <p className="auth-footnote">{apiEnabled?"Your progress syncs to your LearnTrack account.":"Account login is available when running LearnTrack on your computer; this copy saves progress in this browser."}</p>
     </form></div>}
     {pendingImport&&<div className="modal-backdrop" onClick={()=>setPendingImport(null)}><div className="confirm-dialog import-dialog" role="dialog" aria-modal="true" aria-labelledby="import-title" aria-describedby="import-description" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Escape")setPendingImport(null);}}><span className="confirm-icon"><ArrowUpRight size={19}/></span><h3 id="import-title">Import progress backup?</h3><p id="import-description"><strong>{pendingImport.fileName}</strong> contains {pendingImport.days} completed days, {pendingImport.tasks} checked roadmap tasks and {pendingImport.lessons} completed SQL lessons. This browser has {completedDays} completed days, {completedTasks} checked roadmap tasks and {Object.values(progress.course||{}).filter(Boolean).length} completed SQL lessons. Merge keeps checked tasks and completed SQL lessons from either version; replace uses only this backup.</p><div className="import-choice-row"><button className="soft-button" onClick={()=>applyImport("merge")}>Merge checked tasks</button><button className="jade-button" onClick={()=>applyImport("replace")}>Replace saved progress</button></div><button className="text-action import-cancel" onClick={()=>setPendingImport(null)}>Cancel</button></div></div>}
     {confirmReset&&<div className="modal-backdrop" onClick={()=>setConfirmReset(false)}><div className="confirm-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><span className="confirm-icon"><RotateCcw size={19}/></span><h3>Start with a clean slate?</h3><p>This clears completed days, SQL course lessons, tasks and portfolio steps saved in this browser. Export a backup first if you may need it.</p><div><button className="soft-button" onClick={()=>setConfirmReset(false)}>Keep my progress</button><button className="jade-button" onClick={resetProgress}>Reset progress</button></div></div></div>}

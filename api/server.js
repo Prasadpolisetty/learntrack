@@ -29,9 +29,8 @@ const pool = mysql.createPool({
   decimalNumbers: true
 });
 const allowedOrigins = new Set([
-  "https://prasadpolisetty.github.io",
-  "http://localhost:5173",
-  "http://localhost:5193",
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
   ...(process.env.CLIENT_ORIGIN || "").split(",").map(value => value.trim()).filter(Boolean)
 ]);
 

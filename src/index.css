@@ -2128,22 +2128,28 @@ body {
 .site-shell .account-button:hover{background:rgba(21,150,107,.1);border-color:rgba(21,150,107,.35)}
 .site-shell .account-button:active{transform:scale(.97)}
 .site-shell .account-button:disabled{opacity:.55;cursor:wait}
-.site-shell .auth-dialog{position:relative;width:min(430px,calc(100% - 32px));padding:34px 30px 27px}
-.site-shell .auth-dialog>.eyebrow{display:block;margin:0 0 10px}
-.site-shell .auth-dialog h3{margin:0 28px 9px 0}
+.site-shell .auth-dialog{position:relative;width:min(430px,calc(100% - 32px));padding:34px 30px 27px;background:#f7f8f6!important;border-color:rgba(0,0,0,.16)!important;color:#202622!important}
+.site-shell .auth-dialog>.eyebrow{display:block;margin:0 0 10px;color:#58625c!important}
+.site-shell .auth-dialog h3{margin:0 28px 9px 0;color:#17231d!important}
 .site-shell .auth-dialog>p{font-size:13px;line-height:1.65}
-.site-shell .auth-close{position:absolute;top:15px;right:15px;width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:rgba(255,255,255,.68);color:#526258}
-.site-shell .auth-close:hover{background:var(--jade-pale);color:var(--jade-dark)}
-.site-shell .auth-field{display:grid;gap:7px;margin-top:15px;color:#526258;font-size:11px;font-weight:700}
-.site-shell .auth-field input{width:100%;min-height:46px;padding:0 13px;border:1px solid rgba(39,75,57,.17);border-radius:12px;background:rgba(255,255,255,.75);color:var(--ink);font-size:14px;outline:none}
-.site-shell .auth-field input:focus{border-color:rgba(21,150,107,.65);box-shadow:0 0 0 3px rgba(21,150,107,.1)}
-.site-shell .auth-submit,.site-shell .auth-guide-link{width:100%;justify-content:center;margin-top:18px;min-height:46px}
-.site-shell .auth-switch{width:100%;justify-content:center;margin-top:12px}
-.site-shell .auth-footnote{margin:16px 0 0!important;padding-top:13px;border-top:1px solid var(--line);font-size:11px!important;color:#758179}
-.site-shell .auth-message{padding:10px 12px;border-radius:10px;background:rgba(255,239,218,.65);color:#815522;font-size:12px!important}
+.site-shell .auth-close{position:absolute;top:15px;right:15px;width:38px;height:38px;display:grid;place-items:center;border:1px solid #75877a;border-radius:50%;background:#e6ece7;color:#203b2a!important}
+.site-shell .auth-close:hover{background:#d6e3d9!important;color:#173321!important;border-color:#56765f!important}
+.site-shell .auth-dialog .confirm-icon{background:#d8ebdc!important;border:1px solid #668b71!important;color:#164b2d!important;opacity:1!important}
+.site-shell .auth-dialog .confirm-icon svg{width:21px;height:21px;color:#164b2d!important;stroke:#164b2d!important;stroke-width:2.4!important;opacity:1!important}
+.site-shell .auth-dialog .auth-close,.site-shell .auth-dialog .auth-close svg{color:#203b2a!important;stroke:#203b2a!important;stroke-width:2.2!important;opacity:1!important}
+.site-shell .auth-field{display:grid;gap:7px;margin-top:15px;color:#303a33!important;font-size:11px;font-weight:700}
+.site-shell .auth-field input{width:100%;min-height:46px;padding:0 13px;border:1px solid #c6cdc8;border-radius:12px;background:#fff;color:#17231d;font-size:14px;outline:none}
+.site-shell .auth-field input::placeholder{color:#626a64;opacity:1}
+.site-shell .auth-field input:focus{border-color:#4d8b68;box-shadow:0 0 0 3px rgba(77,139,104,.16)}
+.site-shell .auth-submit{width:100%;justify-content:center;margin-top:18px;min-height:48px;background:#b5dbbe!important;border:1px solid #507b5b!important;color:#173321!important;font-weight:800;box-shadow:0 3px 9px rgba(28,78,42,.13)!important}
+.site-shell .auth-dialog .auth-submit:hover,.site-shell .auth-dialog .auth-submit:active{background:#a2d0ad!important;border-color:#3f704d!important;color:#142b1b!important;box-shadow:0 2px 6px rgba(28,78,42,.16)!important}
+.site-shell .auth-dialog .auth-submit:hover *,.site-shell .auth-dialog .auth-submit:active *{color:#142b1b!important}
+.site-shell .auth-dialog .auth-submit:focus-visible{outline:3px solid rgba(56,116,71,.38)!important;outline-offset:3px}.site-shell .auth-dialog .auth-submit:disabled{background:#d4e5d8!important;border-color:#91ac97!important;color:#344b39!important;box-shadow:none!important;cursor:wait}
+.site-shell .auth-dialog .auth-switch{width:100%;justify-content:center;margin-top:12px;background:transparent!important;color:#303a33!important}
+.site-shell .auth-dialog .auth-switch:hover,.site-shell .auth-dialog .auth-switch:active{background:#e9efea!important;color:#202622!important;border-color:transparent!important}
+.site-shell .auth-footnote{margin:16px 0 0!important;padding-top:13px;border-top:1px solid #d8ddd9;font-size:11px!important;color:#56615a!important}
+.site-shell .auth-message{padding:10px 12px;border-radius:10px;background:#fff0d8;color:#754b19;font-size:12px!important}
 @media(max-width:760px){.site-shell .header-tools{min-width:0}.site-shell .account-button{padding:8px 9px}.site-shell .account-button span{display:none}.site-shell .auth-dialog{padding:30px 22px 23px}}
-
-
 /* Interactive SQL course */
 .site-shell .course-summary{display:flex;align-items:center;justify-content:space-between;gap:28px;padding:21px 25px;margin:24px 0}
 .site-shell .course-summary-copy{display:grid;gap:6px}
