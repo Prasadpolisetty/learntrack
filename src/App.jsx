@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import heroBackground from "./learntrack-hero.webp";
-import CoursePage from "./CoursePage";
 import {
   Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen,
   BookOpenCheck, CalendarDays, Check, CheckCircle2, ChevronDown,
@@ -77,18 +76,6 @@ const projectTasks = [
 ];
 
 const STORAGE_KEY = "learntrack-progress-v1";
-const apiBaseUrl = (import.meta.env.VITE_LEARNTRACK_API_URL || "").replace(/\/$/,"");
-const apiEnabled = Boolean(apiBaseUrl || import.meta.env.DEV);
-const apiRequest = async (path,{method="GET",token,body}={}) => {
-  const response=await fetch(`${apiBaseUrl}${path}`,{
-    method,headers:{"Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`}:{})},
-    ...(body?{body:JSON.stringify(body)}:{})
-  });
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data.error||"The LearnTrack service is unavailable.");
-  return data;
-};
-const progressStorageKey = userId => userId ? `${STORAGE_KEY}:${userId}` : STORAGE_KEY;
 const chapters = [
   {key:"SQL",number:"01",name:"SQL Learning",range:"DAYS 01–07",description:"Query data with confidence.",icon:Database},
   {key:"Python",number:"02",name:"Python Foundations",range:"DAYS 08–14",description:"Learn Python and core programming.",icon:Code2},
@@ -97,22 +84,25 @@ const chapters = [
 ];
 const navItems = [
   ["overview","Dashboard",Layers3],
-  ["course","SQL Course",BookOpenCheck],
   ["roadmap","Roadmap",CalendarDays],
   ["resources","Resources",BookOpen],
   ["project","Project",Target],
   ["progress","Progress",Activity]
 ];
 
-function readSaved(userId) {
-  try { return JSON.parse(localStorage.getItem(progressStorageKey(userId)) || "{}"); }
-  catch { return {}; }
+function readSaved() {
+  try {
+    const saved=JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    delete saved.course;
+    delete saved.courseGame;
+    return saved;
+  } catch { return {}; }
 }
 function mergeProgress(current,incoming) {
   const merged={...current,...incoming};
   roadmap.forEach((day,dayIndex)=>{
-    const currentTasks=current[dayIndex]?.tasks || {};
-    const importedTasks=incoming[dayIndex]?.tasks || {};
+    const currentTasks=current[dayIndex]?.tasks||{};
+    const importedTasks=incoming[dayIndex]?.tasks||{};
     const tasks=Object.fromEntries(day[4].map((_,taskIndex)=>[
       taskIndex,!!currentTasks[taskIndex]||!!importedTasks[taskIndex]
     ]));
@@ -124,25 +114,10 @@ function mergeProgress(current,incoming) {
     };
   });
   const project={...(current.project||{}),...(incoming.project||{})};
-  projectTasks.forEach((_,index)=>{
-    project[index]=!!current.project?.[index]||!!incoming.project?.[index];
-  });
+  projectTasks.forEach((_,index)=>{project[index]=!!current.project?.[index]||!!incoming.project?.[index];});
   merged.project=project;
-  merged.course=Object.fromEntries([...new Set([...Object.keys(current.course||{}),...Object.keys(incoming.course||{})])]
-    .map(id=>[id,!!current.course?.[id]||!!incoming.course?.[id]]));
-  if(current.courseGame||incoming.courseGame){
-    const saved=current.courseGame||{};
-    const imported=incoming.courseGame||{};
-    const hintIds=new Set([...Object.keys(saved.hintsRevealed||{}),...Object.keys(imported.hintsRevealed||{})]);
-    merged.courseGame={
-      ...saved,...imported,
-      xp:Math.max(saved.xp??100,imported.xp??100),
-      totalXp:Math.max(saved.totalXp||0,imported.totalXp||0),
-      lessonsWon:Math.max(saved.lessonsWon||0,imported.lessonsWon||0),
-      hintsRevealed:Object.fromEntries([...hintIds].map(id=>[id,Math.max(saved.hintsRevealed?.[id]||0,imported.hintsRevealed?.[id]||0)])),
-      solutionsRevealed:{...(saved.solutionsRevealed||{}),...(imported.solutionsRevealed||{})}
-    };
-  }
+  delete merged.course;
+  delete merged.courseGame;
   return merged;
 }
 
@@ -155,65 +130,9 @@ function App() {
   const [toast,setToast] = useState("");
   const [confirmReset,setConfirmReset] = useState(false);
   const [pendingImport,setPendingImport] = useState(null);
-  const [user,setUser] = useState(null);
-  const [authLoading,setAuthLoading] = useState(apiEnabled);
-  const [authReady,setAuthReady] = useState(false);
-  const [syncStatus,setSyncStatus] = useState(apiEnabled?"checking":"setup");
-  const [authModal,setAuthModal] = useState(false);
-  const [authMode,setAuthMode] = useState("login");
-  const [authEmail,setAuthEmail] = useState("");
-  const [authPassword,setAuthPassword] = useState("");
-  const [authMessage,setAuthMessage] = useState("");
-  const [authBusy,setAuthBusy] = useState(false);
-
   useEffect(() => {
-    if(!apiEnabled){setAuthLoading(false);setSyncStatus("setup");return;}
-    let active=true;
-    const token=sessionStorage.getItem("learntrack-session-token");
-    if(!token){setAuthLoading(false);setSyncStatus("local");return;}
-    apiRequest("/api/auth/me",{token})
-      .then(({user:account})=>{if(active)setUser(account);})
-      .catch(()=>{sessionStorage.removeItem("learntrack-session-token");})
-      .finally(()=>{if(active)setAuthLoading(false);});
-    return ()=>{active=false;};
-  },[]);
-
-  useEffect(() => {
-    if(authLoading)return;
-    if(!apiEnabled||!user){setAuthReady(false);setSyncStatus(apiEnabled?"local":"setup");return;}
-    let active=true;
-    setAuthReady(false);setSyncStatus("syncing");
-    const localProgress=mergeProgress(readSaved(user.id),readSaved());
-    const token=sessionStorage.getItem("learntrack-session-token");
-    apiRequest("/api/progress",{token})
-      .then(({progress:remoteProgress})=>{
-        const merged=mergeProgress(remoteProgress||{},localProgress);
-        if(active){
-          localStorage.removeItem(STORAGE_KEY);
-          setProgress(merged);setAuthReady(true);setSyncStatus("synced");
-        }
-      })
-      .catch(()=>{if(active){setAuthReady(true);setSyncStatus("error");}});
-    return ()=>{active=false;};
-  },[user,authLoading]);
-
-  useEffect(() => {
-    if(user)localStorage.setItem(progressStorageKey(user.id),JSON.stringify(progress));
-    else if(!authLoading)localStorage.setItem(STORAGE_KEY,JSON.stringify(progress));
-  },[progress,user,authLoading]);
-
-  useEffect(() => {
-    if(!apiEnabled||!user||!authReady)return;
-    const timer=window.setTimeout(async()=>{
-      setSyncStatus("syncing");
-      try{
-        const token=sessionStorage.getItem("learntrack-session-token");
-        await apiRequest("/api/progress",{method:"PUT",token,body:{progress}});
-        setSyncStatus("synced");
-      }catch{setSyncStatus("error");}
-    },700);
-    return ()=>window.clearTimeout(timer);
-  },[progress,user,authReady]);
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(progress));
+  },[progress]);
 
   const completedDays = roadmap.filter((_,i) => !!progress[i]?.done).length;
   const completedTasks = roadmap.reduce((sum,day,i) => sum + day[4].filter((_,j) => !!progress[i]?.tasks?.[j]).length,0);
@@ -251,8 +170,9 @@ function App() {
       const incoming=parsed.progress;
       const days=roadmap.filter((_,index)=>!!incoming[index]?.done).length;
       const tasks=roadmap.reduce((sum,day,index)=>sum+day[4].filter((_,taskIndex)=>!!incoming[index]?.tasks?.[taskIndex]).length,0);
-      const lessons=Object.values(incoming.course||{}).filter(Boolean).length;
-      setPendingImport({progress:incoming,fileName:file.name,days,tasks,lessons});
+      delete incoming.course;
+      delete incoming.courseGame;
+      setPendingImport({progress:incoming,fileName:file.name,days,tasks});
     } catch { notify("This file is not a valid LearnTrack backup. Choose a JSON backup exported from LearnTrack."); }
     finally { input.value=""; }
   };
@@ -261,34 +181,13 @@ function App() {
     if(mode==="merge") setProgress(current=>mergeProgress(current,pendingImport.progress));
     else setProgress(pendingImport.progress);
     setPendingImport(null);
-    notify(mode==="merge"?"Backup merged with saved progress and SQL lessons":"Backup replaced saved progress");
+    notify(mode==="merge"?"Backup merged with saved progress":"Backup replaced saved progress");
   };
   const resetProgress = () => {setProgress({});setConfirmReset(false);notify("Progress has been reset");};
-  const submitAuth = async event => {
-    event.preventDefault();
-    if(!apiEnabled){setAuthMessage("Account login is available in the local LearnTrack app. This hosted copy saves progress in this browser.");return;}
-    setAuthBusy(true);setAuthMessage("");
-    try{
-      const result=await apiRequest(authMode==="signup"?"/api/auth/register":"/api/auth/login",{
-        method:"POST",body:{email:authEmail.trim(),password:authPassword}
-      });
-      sessionStorage.setItem("learntrack-session-token",result.token);
-      setUser(result.user);setAuthReady(false);
-      setAuthModal(false);setAuthPassword("");notify(authMode==="signup"?"LearnTrack account created":"Welcome back");
-    }catch(error){setAuthMessage(error.message||"We couldn't sign you in. Please try again.");}
-    finally{setAuthBusy(false);}
-  };
-  const signOut = async () => {
-    setProgress({});
-    sessionStorage.removeItem("learntrack-session-token");
-    setUser(null);setAuthReady(false);setSyncStatus(apiEnabled?"local":"setup");
-    notify("Signed out");
-  };
   const filteredDays = useMemo(() => roadmap.map((day,index)=>({day,index})).filter(({day}) =>
     (filter==="All" || day[0]===filter) && (day[2]+" "+day[3]).toLowerCase().includes(search.toLowerCase())
   ),[filter,search]);
   const navigate = id => {setPage(id);window.scrollTo({top:0,behavior:"smooth"});};
-  const activeLabel = navItems.find(item=>item[0]===page)?.[1] || "Overview";
 
   return <div className="site-shell">
     <div className="site-background" aria-hidden="true"><img src={heroBackground} alt="" /></div>
@@ -301,9 +200,6 @@ function App() {
         {navItems.map(([id,label,Icon])=><button key={id} className={page===id?"nav-tab nav-tab-active":"nav-tab"} onClick={()=>navigate(id)}><Icon size={15}/>{label}</button>)}
       </nav>
       <div className="header-tools">
-        <button className="account-button" onClick={()=>user?signOut():(setAuthMessage(""),setAuthModal(true))} disabled={authLoading}>
-          {user?<><CheckCircle2 size={15}/><span>Sign out</span></>:<><Target size={15}/><span>Log in</span></>}
-        </button>
         <button className="tool-button export-button" onClick={exportProgress}><ArrowDownToLine size={15}/><span>Export</span></button>
         <label className="tool-button import-button"><ArrowUpRight size={15}/><span>Import</span><input type="file" accept=".json,application/json" onChange={importProgress}/></label>
       </div>
@@ -316,8 +212,6 @@ function App() {
         progress={progress} navigate={navigate} setFilter={setFilter} setExpanded={setExpanded}
       />}
 
-      {page==="course" && <CoursePage progress={progress} onGameUpdate={courseGame=>setProgress(current=>({...current,courseGame}))} onComplete={(lessonId,done)=>setProgress(current=>({...current,course:{...current.course,[lessonId]:done}}))}/>}
-
       {page==="progress" && <ProgressPage
         completedDays={completedDays} completedTasks={completedTasks} totalTasks={totalTasks}
         percent={percent} projectDone={projectDone} progress={progress} navigate={navigate}
@@ -328,7 +222,7 @@ function App() {
         <div className="roadmap-overview glass-panel">
           <div className="roadmap-overview-number"><strong>{completedDays.toString().padStart(2,"0")}</strong><span>/ 30 DAYS</span></div>
           <div className="roadmap-overview-bar"><div className="overview-bar-top"><b>{percent}% completed</b><span>{completedTasks} of {totalTasks} tasks checked</span></div><div className="progress-line"><span style={{width:percent+"%"}}/></div></div>
-          <div className="roadmap-overview-note"><span className="pulse-dot"/>{user?(syncStatus==="error"?"Sync paused. Your local progress is safe.":"Progress syncs to your LearnTrack account."):"Your progress is saved on this device"}</div>
+          <div className="roadmap-overview-note"><span className="pulse-dot"/>Your progress is saved on this device</div>
         </div>
         <div className="lesson-toolbar">
           <div className="filter-list">{["All","SQL","Python","Analysis","Project"].map(item=><button key={item} className={filter===item?"filter-button filter-active":"filter-button"} onClick={()=>setFilter(item)}>{item==="All"?"All days":item==="Analysis"?"Data analysis":item==="Project"?"Portfolio":item}</button>)}</div>
@@ -419,20 +313,8 @@ function App() {
 
     <footer className="site-footer"><a className="footer-brand" href="#top" onClick={e=>{e.preventDefault();navigate("overview");}}>learntrack<span>.</span></a><span>Made for steady progress, not perfect streaks.</span><div><span>30 DAYS</span><i/> <span>SQL + PYTHON</span></div></footer>
 
-    {authModal&&<div className="modal-backdrop" onClick={()=>setAuthModal(false)}><form className="confirm-dialog auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title" onSubmit={submitAuth} onClick={e=>e.stopPropagation()}>
-      <button className="auth-close" type="button" onClick={()=>setAuthModal(false)} aria-label="Close login dialog"><X size={18}/></button>
-      <span className="confirm-icon"><Target size={19}/></span>
-      <span className="eyebrow">LEARNTRACK ACCOUNT</span>
-      <h3 id="auth-title">{authMode==="login"?"Welcome back":"Create your account"}</h3>
-      <label className="auth-field">Email<input type="email" autoComplete="email" required value={authEmail} onChange={e=>setAuthEmail(e.target.value)} placeholder="you@example.com"/></label>
-      <label className="auth-field">Password<input type="password" autoComplete={authMode==="login"?"current-password":"new-password"} minLength={8} required value={authPassword} onChange={e=>setAuthPassword(e.target.value)} placeholder="At least 8 characters"/></label>
-      {authMessage&&<p className="auth-message" role="status">{authMessage}</p>}
-      <button className="jade-button auth-submit" type="submit" disabled={authBusy}>{authBusy?"Please wait…":authMode==="login"?"Log in":"Create account"}</button>
-      <button className="text-action auth-switch" type="button" onClick={()=>{setAuthMode(authMode==="login"?"signup":"login");setAuthMessage("");}}>{authMode==="login"?"New to LearnTrack? Create an account":"Already have an account? Log in"}</button>
-      <p className="auth-footnote">{apiEnabled?"Your progress syncs to your LearnTrack account.":"Account login is available when running LearnTrack on your computer; this copy saves progress in this browser."}</p>
-    </form></div>}
-    {pendingImport&&<div className="modal-backdrop" onClick={()=>setPendingImport(null)}><div className="confirm-dialog import-dialog" role="dialog" aria-modal="true" aria-labelledby="import-title" aria-describedby="import-description" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Escape")setPendingImport(null);}}><span className="confirm-icon"><ArrowUpRight size={19}/></span><h3 id="import-title">Import progress backup?</h3><p id="import-description"><strong>{pendingImport.fileName}</strong> contains {pendingImport.days} completed days, {pendingImport.tasks} checked roadmap tasks and {pendingImport.lessons} completed SQL lessons. This browser has {completedDays} completed days, {completedTasks} checked roadmap tasks and {Object.values(progress.course||{}).filter(Boolean).length} completed SQL lessons. Merge keeps checked tasks and completed SQL lessons from either version; replace uses only this backup.</p><div className="import-choice-row"><button className="soft-button" onClick={()=>applyImport("merge")}>Merge checked tasks</button><button className="jade-button" onClick={()=>applyImport("replace")}>Replace saved progress</button></div><button className="text-action import-cancel" onClick={()=>setPendingImport(null)}>Cancel</button></div></div>}
-    {confirmReset&&<div className="modal-backdrop" onClick={()=>setConfirmReset(false)}><div className="confirm-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><span className="confirm-icon"><RotateCcw size={19}/></span><h3>Start with a clean slate?</h3><p>This clears completed days, SQL course lessons, tasks and portfolio steps saved in this browser. Export a backup first if you may need it.</p><div><button className="soft-button" onClick={()=>setConfirmReset(false)}>Keep my progress</button><button className="jade-button" onClick={resetProgress}>Reset progress</button></div></div></div>}
+    {pendingImport&&<div className="modal-backdrop" onClick={()=>setPendingImport(null)}><div className="confirm-dialog import-dialog" role="dialog" aria-modal="true" aria-labelledby="import-title" aria-describedby="import-description" onClick={e=>e.stopPropagation()} onKeyDown={e=>{if(e.key==="Escape")setPendingImport(null);}}><span className="confirm-icon"><ArrowUpRight size={19}/></span><h3 id="import-title">Import progress backup?</h3><p id="import-description"><strong>{pendingImport.fileName}</strong> contains {pendingImport.days} completed days, {pendingImport.tasks} checked roadmap tasks and This browser has {completedDays} completed days and {completedTasks} checked roadmap tasks. Merge keeps checked tasks from either version; replace uses only this backup.</p><div className="import-choice-row"><button className="soft-button" onClick={()=>applyImport("merge")}>Merge checked tasks</button><button className="jade-button" onClick={()=>applyImport("replace")}>Replace saved progress</button></div><button className="text-action import-cancel" onClick={()=>setPendingImport(null)}>Cancel</button></div></div>}
+    {confirmReset&&<div className="modal-backdrop" onClick={()=>setConfirmReset(false)}><div className="confirm-dialog" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}><span className="confirm-icon"><RotateCcw size={19}/></span><h3>Start with a clean slate?</h3><p>This clears completed days, checked tasks and portfolio steps saved in this browser. Export a backup first if you may need it.</p><div><button className="soft-button" onClick={()=>setConfirmReset(false)}>Keep my progress</button><button className="jade-button" onClick={resetProgress}>Reset progress</button></div></div></div>}
     {toast&&<div className="toast-message"><CheckCircle2 size={16}/>{toast}</div>}
   </div>;
 }
