@@ -13,8 +13,7 @@
     "vite": "latest",
     "react": "latest",
     "react-dom": "latest",
-    "lucide-react": "latest",
-    "sql.js": "latest"
+    "lucide-react": "latest"
   },
   "devDependencies": {
     "tailwindcss": "^3.4.17",
