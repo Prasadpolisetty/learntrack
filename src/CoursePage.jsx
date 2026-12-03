@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, Circle, Code2, Lightbulb, Play, RotateCcw, Sparkles, Terminal, Trophy, Zap } from "lucide-react";
+import { ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, Code2, Lightbulb, Play, RotateCcw, Terminal, Zap } from "lucide-react";
 import { courseLessons, practiceTables } from "./courseData";
 import { getCourseDatabase, runCourseQuery } from "./sqlEngine";
 
 const HINT_COST = 20;
 const SOLUTION_COST = 45;
 const LESSON_REWARD = 100;
-const LEVEL_SIZE = 250;
 const INITIAL_GAME = { xp: 100, totalXp: 100, hintsRevealed: {}, lessonsWon: 0 };
-const levelNames = ["Query Rookie", "Data Scout", "SQL Sleuth", "Insight Builder", "Query Architect", "Analytics Pro"];
 const courseUnits = [
   {title:"Query foundations", subtitle:"Choose, filter and shape rows", ids:["select-basics","filter-rows","conditions","sort-limit","expressions"]},
   {title:"Summarize and connect", subtitle:"Aggregate metrics and join tables", ids:["aggregates","group-by","conditional-aggregation","inner-joins","left-joins","case-when"]},
@@ -69,9 +67,6 @@ export default function CoursePage({ progress = {}, onComplete, onGameUpdate }) 
   const unit = courseUnits[unitIndex]||courseUnits[0];
   const hints = Array.isArray(lesson.hints) ? lesson.hints : lesson.hint ? [lesson.hint] : [];
   const revealedHints = Math.min(game.hintsRevealed?.[lesson.id]||0,hints.length);
-  const level = Math.floor(game.totalXp/LEVEL_SIZE)+1;
-  const levelName = levelNames[Math.min(level-1,levelNames.length-1)];
-  const levelProgress = level >= levelNames.length ? 100 : Math.round((game.totalXp%LEVEL_SIZE)/LEVEL_SIZE*100);
   const nextLesson = courseLessons[lessonIndex+1];
   const syntaxGuide = lessonGuide[lesson.id]||[lesson.objective,lesson.example];
 
@@ -104,13 +99,13 @@ export default function CoursePage({ progress = {}, onComplete, onGameUpdate }) 
 
   const revealHint = () => {
     if(revealedHints>=hints.length)return;
-    if(game.xp<HINT_COST){setHintMessage("You need more XP for another hint. Solve the quest to earn XP, then come back.");return;}
+    if(game.xp<HINT_COST){setHintMessage("You need more XP for another hint. Complete a lesson to earn XP, then come back.");return;}
     const next={...game,xp:game.xp-HINT_COST,hintsRevealed:{...game.hintsRevealed,[lesson.id]:revealedHints+1}};
     saveGame(next);setHintMessage(`Hint ${revealedHints+1} unlocked · −${HINT_COST} XP`);
   };
 
   const revealSolution = () => {
-    if(game.xp<SOLUTION_COST){setHintMessage("You need more XP to reveal the full solution. Try a hint or solve the quest first.");return;}
+    if(game.xp<SOLUTION_COST){setHintMessage("You need more XP to reveal the full solution. Try a hint or complete a lesson first.");return;}
     const next={...game,xp:game.xp-SOLUTION_COST,solutionsRevealed:{...game.solutionsRevealed,[lesson.id]:true}};
     saveGame(next);setHintMessage(`Solution unlocked · −${SOLUTION_COST} XP`);
   };
@@ -131,35 +126,37 @@ export default function CoursePage({ progress = {}, onComplete, onGameUpdate }) 
         const reward=Math.max(10,LESSON_REWARD-lessonHints*20-(solutionUsed?65:0));
         const next={...game,xp:game.xp+reward,totalXp:game.totalXp+reward,lessonsWon:game.lessonsWon+1};
         saveGame(next);onComplete?.(lesson.id,true);
-        setHintMessage(`Quest complete · +${reward} XP${lessonHints?` · ${lessonHints} hint${lessonHints===1?"":"s"} used`:solutionUsed?" · solution used":" · clean solve bonus"}`);
+        setHintMessage(`Lesson complete · +${reward} XP practice bonus`);
       }
     }catch(error){setResult(null);setQueryError(error.message||"Check the query and try again.");}
     finally{setRunning(false);}
   };
 
   return <section className="page-section course-page">
-    <div className="page-intro course-intro course-quest-intro">
-      <div className="course-title-mark"><span className="course-title-emblem"><Zap size={17}/></span><span>SQL QUEST <i/> ASSOCIATE DATA ANALYST</span></div>
-      <h1>Build your SQL skills.<br/><span>Level up by doing.</span></h1>
-      <p>Learn the idea, study the syntax, and run a worked example to see its result. Then apply the same skill to a different challenge, with optional XP-cost hints when you need them.</p>
-    </div>
-
-    <section className="course-game-hud" aria-label="Your SQL quest stats">
-      <div className="course-rank-block"><span className="course-rank-icon"><Trophy size={18}/></span><div><small>YOUR RANK</small><strong>Level {level} · {levelName}</strong><span>{completedCount} of {courseLessons.length} quests complete</span></div></div>
-      <div className="course-xp-block"><div className="course-xp-line"><span><Zap size={15}/> XP BANK</span><b>{game.xp} XP</b></div><div className="course-xp-track"><span style={{width:levelProgress+"%"}}/></div><small>{game.totalXp} total XP · {level>=levelNames.length?"Max rank reached":`${LEVEL_SIZE-(game.totalXp%LEVEL_SIZE)} XP to next level`}</small></div>
-      <div className="course-hud-stat"><span className="course-hud-stat-icon"><CheckCircle2 size={17}/></span><div><small>QUESTS WON</small><strong>{completedCount}<span> / {courseLessons.length}</span></strong></div></div>
-      <div className="course-hud-note"><Sparkles size={16}/><span>Clean solve: <b>+{LESSON_REWARD} XP</b><br/>Hint: <b>−{HINT_COST} XP</b></span></div>
+    <section className="course-platform-overview" aria-labelledby="course-title">
+      <div className="course-platform-copy">
+        <p className="course-platform-kicker">ASSOCIATE DATA ANALYST · SQL</p>
+        <h1 id="course-title">SQL for data analysis</h1>
+        <p>Learn to query, summarize, and interpret data. Each lesson builds from a clear explanation to a worked example, then gives you a new problem to solve in the browser.</p>
+        <div className="course-platform-facts"><span>18 lessons</span><i/><span>Beginner to advanced</span><i/><span>Interactive SQL practice</span></div>
+      </div>
+      <aside className="course-platform-progress" aria-label="Course progress">
+        <div className="course-platform-progress-copy"><div><small>Your course progress</small><strong>{completedCount} of {courseLessons.length} lessons complete</strong></div><b>{percent}%</b></div>
+        <div className="course-platform-progress-track" role="progressbar" aria-label="Course completion" aria-valuenow={percent} aria-valuemin="0" aria-valuemax="100"><span style={{width:percent+"%"}}/></div>
+        <p>{completedCount===courseLessons.length?"Course complete. Review any lesson whenever you like.":"Continue from where you left off, or choose any lesson from the curriculum."}</p>
+        <button className="course-resume-button" onClick={()=>chooseLesson(courseLessons.find(item=>!completed[item.id])||courseLessons[0])}>{completedCount===0?"Start course":"Resume course"}<ArrowRight size={15}/></button>
+      </aside>
     </section>
 
     <div className="course-workspace">
-      <aside className="course-sidebar glass-panel" aria-label="SQL quest map">
-        <div className="course-sidebar-head"><div><span className="course-side-title">QUEST MAP</span><small>Pick a lesson to play</small></div><b>{courseLessons.length}</b></div>
+      <aside className="course-sidebar glass-panel" aria-label="SQL course curriculum">
+        <div className="course-sidebar-head"><div><span className="course-side-title">COURSE CURRICULUM</span><small>Browse modules and lessons</small></div><b>{courseLessons.length}</b></div>
         <div className="course-unit-stack">
           {courseUnits.map((chapter,chapterIndex)=>{
             const lessons=courseLessons.filter(item=>chapter.ids.includes(item.id));
             const done=lessons.filter(item=>completed[item.id]).length;
             return <section className="course-unit" key={chapter.title}>
-              <div className="course-unit-heading"><div><small>UNIT {String(chapterIndex+1).padStart(2,"0")}</small><strong>{chapter.title}</strong><span>{chapter.subtitle}</span></div><b>{done}/{lessons.length}</b></div>
+              <div className="course-unit-heading"><div><small>MODULE {String(chapterIndex+1).padStart(2,"0")}</small><strong>{chapter.title}</strong><span>{chapter.subtitle}</span></div><b>{done}/{lessons.length}</b></div>
               <div className="course-lesson-list">
                 {lessons.map(item=>{const index=courseLessons.indexOf(item);return <button key={item.id} className={activeId===item.id?"course-lesson-link course-lesson-active":"course-lesson-link"} onClick={()=>chooseLesson(item)} aria-current={activeId===item.id?"step":undefined}>
                   <span className={completed[item.id]?"course-lesson-check course-lesson-done":"course-lesson-check"}>{completed[item.id]?<Check size={13}/>:<span>{String(index+1).padStart(2,"0")}</span>}</span>
@@ -173,9 +170,9 @@ export default function CoursePage({ progress = {}, onComplete, onGameUpdate }) 
       </aside>
 
       <article className="course-lesson-panel glass-panel">
-        <div className="course-lesson-heading"><div><span className="course-level">{lesson.level}</span><span className="course-time">{lesson.time}</span></div><span className="course-index">QUEST {String(lessonIndex+1).padStart(2,"0")} / {courseLessons.length}</span></div>
-        <div className="course-quest-heading"><div><span className="course-quest-overline"><BookOpen size={14}/> UNIT {String(unitIndex+1).padStart(2,"0")} · {unit.title.toUpperCase()}</span><h2>{lesson.title}</h2></div>{completed[lesson.id]&&<span className="course-won-badge"><CheckCircle2 size={14}/> WON</span>}</div>
-        <p className="course-objective"><b>MISSION</b>{lesson.objective}</p>
+        <div className="course-lesson-heading"><div><span className="course-level">{lesson.level}</span><span className="course-time">{lesson.time}</span></div><span className="course-index">LESSON {String(lessonIndex+1).padStart(2,"0")} / {courseLessons.length}</span></div>
+        <div className="course-quest-heading"><div><span className="course-quest-overline"><BookOpen size={14}/> MODULE {String(unitIndex+1).padStart(2,"0")} · {unit.title.toUpperCase()}</span><h2>{lesson.title}</h2></div>{completed[lesson.id]&&<span className="course-won-badge"><CheckCircle2 size={14}/> COMPLETE</span>}</div>
+        <p className="course-objective"><b>LEARNING OBJECTIVE</b>{lesson.objective}</p>
 
         <div className="course-learning-grid">
           <section className="course-learning-block"><h3>Definition</h3><p>{syntaxGuide[0]}</p></section>
@@ -187,21 +184,21 @@ export default function CoursePage({ progress = {}, onComplete, onGameUpdate }) 
         </div>
 
         <div className="course-practice-divider"><span>YOUR TURN</span><i/></div>
-        <div className="practice-heading"><span><Terminal size={16}/> PRACTICE QUEST</span><button className="course-reset-query" onClick={()=>{setQuery(lesson.starterQuery);setQueryError("");setResult(null);setPassed(false);}}><RotateCcw size={13}/> Reset query</button></div>
+        <div className="practice-heading"><span><Terminal size={16}/> PRACTICE</span><button className="course-reset-query" onClick={()=>{setQuery(lesson.starterQuery);setQueryError("");setResult(null);setPassed(false);}}><RotateCcw size={13}/> Reset query</button></div>
         <p className="course-challenge">{lesson.challenge}</p>
-        <div className="course-query-meta"><span>SQLITE PRACTICE DATABASE</span><span>Earn <b>+{LESSON_REWARD} XP</b> for a clean solve</span></div>
+        <div className="course-query-meta"><span>INTERACTIVE SQLITE PRACTICE</span><span>Complete the challenge to earn <b>+{LESSON_REWARD} XP</b></span></div>
         <label className="sql-editor-label" htmlFor="sql-practice-editor">Write your query</label>
         <textarea id="sql-practice-editor" className="sql-editor" spellCheck="false" autoCapitalize="off" autoCorrect="off" value={query} onChange={e=>{setQuery(e.target.value);setPassed(false);}} aria-label="SQL query editor"/>
-        <div className="sql-editor-footer"><span>SQLite · SELECT-only playground</span><button className="jade-button sql-run-button" onClick={runChallenge} disabled={loading||running||!!engineError}><Play size={14}/>{loading?"Loading quest…":running?"Checking…":"Run query"}</button></div>
+        <div className="sql-editor-footer"><span>SQLite · SELECT-only playground</span><button className="jade-button sql-run-button" onClick={runChallenge} disabled={loading||running||!!engineError}><Play size={14}/>{loading?"Loading practice…":running?"Checking…":"Run query"}</button></div>
         <div className="practice-tables"><b>Available tables</b>{practiceTables.map(table=><span key={table.name}><code>{table.name}</code> — {table.description}</span>)}</div>
         {engineError&&<p className="sql-feedback sql-feedback-error" role="alert">{engineError}</p>}
         {queryError&&<p className="sql-feedback sql-feedback-error" role="alert">{queryError}</p>}
-        {passed&&<div className="sql-feedback sql-feedback-success course-feedback-success" role="status"><CheckCircle2 size={17}/><span><b>Quest complete!</b> {completed[lesson.id]?"You solved this lesson again.":"XP added to your bank."}</span>{nextLesson&&<button onClick={()=>chooseLesson(nextLesson)}>Next quest <ArrowRight size={14}/></button>}</div>}
-        {result&&!passed&&<p className="sql-feedback" role="status">Query ran and returned {result.values.length} row{result.values.length===1?"":"s"}. Compare it with the mission and try another move.</p>}
+        {passed&&<div className="sql-feedback sql-feedback-success course-feedback-success" role="status"><CheckCircle2 size={17}/><span><b>Lesson complete.</b> {completed[lesson.id]?"Your progress is saved.":"Your course progress has been saved."}</span>{nextLesson&&<button onClick={()=>chooseLesson(nextLesson)}>Next lesson <ArrowRight size={14}/></button>}</div>}
+        {result&&!passed&&<p className="sql-feedback" role="status">Query ran and returned {result.values.length} row{result.values.length===1?"":"s"}. Compare it with the task and adjust your query.</p>}
         {result&&result.columns.length>0&&<ResultTable result={result}/>}
 
         <section className="course-hint-zone" aria-label="Hints and solution">
-          <div className="course-hint-copy"><span className="course-hint-icon"><Lightbulb size={16}/></span><div><b>Need a clue?</b><p>Hints stay hidden until you unlock one. Each costs {HINT_COST} XP.</p></div></div>
+          <div className="course-hint-copy"><span className="course-hint-icon"><Lightbulb size={16}/></span><div><b>Need a clue?</b><p>Hints stay hidden until you choose to unlock one. Each costs {HINT_COST} XP.</p></div><span className="course-xp-balance">{game.xp} XP available</span></div>
           <button className="course-hint-button" onClick={revealHint} disabled={revealedHints>=hints.length||game.xp<HINT_COST} aria-label={revealedHints>=hints.length?"All hints revealed":"Reveal next hint for 20 XP"}>
             {revealedHints>=hints.length?"All hints unlocked":<><Lightbulb size={14}/>{revealedHints?"Reveal next hint":"Reveal hint"}<span>−{HINT_COST} XP</span></>}
           </button>
@@ -209,10 +206,10 @@ export default function CoursePage({ progress = {}, onComplete, onGameUpdate }) 
           <div className="course-solution-row"><span>Want the full query?</span>{game.solutionsRevealed?.[lesson.id]?<pre className="course-solution"><code>{lesson.solution}</code></pre>:<button className="course-solution-button" onClick={revealSolution} disabled={game.xp<SOLUTION_COST}><Zap size={13}/>{game.xp<SOLUTION_COST?`Need ${SOLUTION_COST} XP`:`Unlock solution · −${SOLUTION_COST} XP`}</button>}</div>
           {hintMessage&&<p className="course-hint-message" role="status">{hintMessage}</p>}
         </section>
-        <div className="course-completed-note"><CheckCircle2 size={15}/>{completed[lesson.id]?"Quest progress is saved with your LearnTrack progress.":"Complete this quest to add it to your saved course progress."}</div>
+        <div className="course-completed-note"><CheckCircle2 size={15}/>{completed[lesson.id]?"Your lesson progress is saved with your LearnTrack account.":"Complete the practice to save your course progress."}</div>
       </article>
     </div>
-    <div className="course-bottom-note"><span><Trophy size={18}/></span><p><b>Keep the streak going.</b> Each quest builds on the last, from useful filters to real-world business analysis. Your XP and completed lessons are saved with your LearnTrack progress.</p></div>
+    <div className="course-bottom-note"><span><BookOpen size={18}/></span><p><b>Build from fundamentals to analysis.</b> Work through filters, joins, aggregations, dates, and window functions, then bring those skills together in a business-focused capstone.</p></div>
   </section>;
 }
 
