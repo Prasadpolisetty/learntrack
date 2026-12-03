@@ -84,6 +84,19 @@ export const courseLessons = [
     expectedRows:[["Office",1063],["Tech",870],["Stationery",141]]
   },
   {
+    id:"conditional-aggregation", level:"Intermediate", title:"Build KPI summaries with conditional aggregation", time:"22 min",
+    objective:"Calculate several business metrics in one grouped query.",
+    explanation:"Conditional aggregation combines CASE with aggregate functions. COUNT(CASE WHEN ... THEN 1 END) counts rows that meet a rule, while SUM(CASE WHEN ... THEN amount ELSE 0 END) totals only matching values. This is useful for compact KPI tables and avoids running a separate query for every metric.",
+    example:"SELECT category,\n  COUNT(*) AS category_orders,\n  SUM(CASE WHEN discount > 0 THEN 1 ELSE 0 END) AS discounted_orders\nFROM orders\nGROUP BY category\nORDER BY category;",
+    challenge:"Return one row with total orders, shipped orders, pending orders and returned orders.",
+    starterQuery:"SELECT COUNT(*) AS all_orders\nFROM orders;",
+    hint:"Add three COUNT(CASE WHEN status = ... THEN 1 END) expressions, one for each status.",
+    hints:["Keep COUNT(*) for all orders; add one aggregate expression for each status.","Inside each COUNT, use CASE WHEN status matches a value THEN 1 END."],
+    solution:"SELECT COUNT(*) AS all_orders, COUNT(CASE WHEN status = 'Shipped' THEN 1 END) AS shipped_orders, COUNT(CASE WHEN status = 'Pending' THEN 1 END) AS pending_orders, COUNT(CASE WHEN status = 'Returned' THEN 1 END) AS returned_orders FROM orders;",
+    expectedColumns:["all_orders","shipped_orders","pending_orders","returned_orders"],
+    expectedRows:[[11,8,2,1]]
+  },
+  {
     id:"inner-joins", level:"Intermediate", title:"Connect tables with INNER JOIN", time:"25 min",
     objective:"Combine customer details with their orders.",
     explanation:"A relational database splits information across tables to reduce duplication. JOIN connects rows using a key relationship. INNER JOIN returns matching rows from both sides. Use table aliases to keep long queries readable, and qualify columns that exist in multiple tables.",
@@ -168,19 +181,6 @@ export const courseLessons = [
     solution:"SELECT strftime('%Y-%m', order_date) AS month, COUNT(*) AS orders FROM orders WHERE status = 'Shipped' GROUP BY month ORDER BY month;",
     expectedColumns:["month","orders"],
     expectedRows:[["2025-01",2],["2025-02",1],["2025-03",2],["2025-04",1],["2025-05",1],["2025-06",1]]
-  },
-  {
-    id:"conditional-aggregation", level:"Intermediate", title:"Build KPI summaries with conditional aggregation", time:"22 min",
-    objective:"Calculate several business metrics in one grouped query.",
-    explanation:"Conditional aggregation combines CASE with aggregate functions. COUNT(CASE WHEN ... THEN 1 END) counts rows that meet a rule, while SUM(CASE WHEN ... THEN amount ELSE 0 END) totals only matching values. This is useful for compact KPI tables and avoids running a separate query for every metric.",
-    example:"SELECT category,\n  COUNT(*) AS category_orders,\n  SUM(CASE WHEN discount > 0 THEN 1 ELSE 0 END) AS discounted_orders\nFROM orders\nGROUP BY category\nORDER BY category;",
-    challenge:"Return one row with total orders, shipped orders, pending orders and returned orders.",
-    starterQuery:"SELECT COUNT(*) AS all_orders\nFROM orders;",
-    hint:"Add three COUNT(CASE WHEN status = ... THEN 1 END) expressions, one for each status.",
-    hints:["Keep COUNT(*) for all orders; add one aggregate expression for each status.","Inside each COUNT, use CASE WHEN status matches a value THEN 1 END."],
-    solution:"SELECT COUNT(*) AS all_orders, COUNT(CASE WHEN status = 'Shipped' THEN 1 END) AS shipped_orders, COUNT(CASE WHEN status = 'Pending' THEN 1 END) AS pending_orders, COUNT(CASE WHEN status = 'Returned' THEN 1 END) AS returned_orders FROM orders;",
-    expectedColumns:["all_orders","shipped_orders","pending_orders","returned_orders"],
-    expectedRows:[[11,8,2,1]]
   },
   {
     id:"running-totals", level:"Advanced", title:"Calculate running totals with window frames", time:"25 min",
