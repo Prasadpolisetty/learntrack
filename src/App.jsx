@@ -130,6 +130,19 @@ function mergeProgress(current,incoming) {
   merged.project=project;
   merged.course=Object.fromEntries([...new Set([...Object.keys(current.course||{}),...Object.keys(incoming.course||{})])]
     .map(id=>[id,!!current.course?.[id]||!!incoming.course?.[id]]));
+  if(current.courseGame||incoming.courseGame){
+    const saved=current.courseGame||{};
+    const imported=incoming.courseGame||{};
+    const hintIds=new Set([...Object.keys(saved.hintsRevealed||{}),...Object.keys(imported.hintsRevealed||{})]);
+    merged.courseGame={
+      ...saved,...imported,
+      xp:Math.max(saved.xp??100,imported.xp??100),
+      totalXp:Math.max(saved.totalXp||0,imported.totalXp||0),
+      lessonsWon:Math.max(saved.lessonsWon||0,imported.lessonsWon||0),
+      hintsRevealed:Object.fromEntries([...hintIds].map(id=>[id,Math.max(saved.hintsRevealed?.[id]||0,imported.hintsRevealed?.[id]||0)])),
+      solutionsRevealed:{...(saved.solutionsRevealed||{}),...(imported.solutionsRevealed||{})}
+    };
+  }
   return merged;
 }
 
@@ -303,7 +316,7 @@ function App() {
         progress={progress} navigate={navigate} setFilter={setFilter} setExpanded={setExpanded}
       />}
 
-      {page==="course" && <CoursePage progress={progress} onComplete={(lessonId,done)=>setProgress(current=>({...current,course:{...current.course,[lessonId]:done}}))}/>}
+      {page==="course" && <CoursePage progress={progress} onGameUpdate={courseGame=>setProgress(current=>({...current,courseGame}))} onComplete={(lessonId,done)=>setProgress(current=>({...current,course:{...current.course,[lessonId]:done}}))}/>}
 
       {page==="progress" && <ProgressPage
         completedDays={completedDays} completedTasks={completedTasks} totalTasks={totalTasks}

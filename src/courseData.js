@@ -139,6 +139,7 @@ export const courseLessons = [
     challenge:"Calculate shipped monthly net revenue. Return YYYY-MM and revenue in month order.",
     starterQuery:"SELECT strftime('%Y-%m', order_date) AS month,\n       COUNT(*) AS orders\nFROM orders\nGROUP BY month\nORDER BY month;",
     hint:"Use a CTE for shipped rows and their net_sales, then group that result by strftime('%Y-%m', order_date).",
+    hints:["Start with a WITH clause that selects the shipped orders and calculates net_sales.","In the outer SELECT, extract YYYY-MM with strftime, sum net_sales, group by month, and sort chronologically."],
     solution:"WITH shipped AS (SELECT order_date, quantity * unit_price * (1 - discount) AS net_sales FROM orders WHERE status = 'Shipped') SELECT strftime('%Y-%m', order_date) AS month, ROUND(SUM(net_sales), 2) AS revenue FROM shipped GROUP BY month ORDER BY month;",
     expectedColumns:["month","revenue"],
     expectedRows:[["2025-01",610],["2025-02",399],["2025-03",255],["2025-04",96],["2025-05",153],["2025-06",300]]
@@ -151,6 +152,7 @@ export const courseLessons = [
     challenge:"Rank Technology orders by net sales and show the top three with their product and rank.",
     starterQuery:"SELECT category, product,\n  ROW_NUMBER() OVER (ORDER BY id) AS category_rank\nFROM orders\nWHERE category = 'Tech';",
     hint:"Use a CTE to calculate net_sales. Partition by category and order by net_sales descending, then limit to three.",
+    hints:["First create a CTE with each Tech order's discounted net sales.","Apply ROW_NUMBER() OVER (PARTITION BY category ORDER BY net_sales DESC), then keep the first three ranks."],
     solution:"WITH order_values AS (SELECT category, product, id, quantity * unit_price * (1 - discount) AS net_sales FROM orders) SELECT category, product, ROUND(net_sales, 2) AS net_sales, ROW_NUMBER() OVER (PARTITION BY category ORDER BY net_sales DESC, id) AS category_rank FROM order_values WHERE category = 'Tech' ORDER BY category_rank LIMIT 3;",
     expectedColumns:["category","product","net_sales","category_rank"],
     expectedRows:[["Tech","Monitor",399,1],["Tech","Monitor",210,2],["Tech","Webcam",126,3]]
@@ -175,6 +177,7 @@ export const courseLessons = [
     challenge:"Return one row with total orders, shipped orders, pending orders and returned orders.",
     starterQuery:"SELECT COUNT(*) AS all_orders\nFROM orders;",
     hint:"Add three COUNT(CASE WHEN status = ... THEN 1 END) expressions, one for each status.",
+    hints:["Keep COUNT(*) for all orders; add one aggregate expression for each status.","Inside each COUNT, use CASE WHEN status matches a value THEN 1 END."],
     solution:"SELECT COUNT(*) AS all_orders, COUNT(CASE WHEN status = 'Shipped' THEN 1 END) AS shipped_orders, COUNT(CASE WHEN status = 'Pending' THEN 1 END) AS pending_orders, COUNT(CASE WHEN status = 'Returned' THEN 1 END) AS returned_orders FROM orders;",
     expectedColumns:["all_orders","shipped_orders","pending_orders","returned_orders"],
     expectedRows:[[11,8,2,1]]
@@ -187,6 +190,7 @@ export const courseLessons = [
     challenge:"Show shipped net revenue by month and its cumulative total from January through June 2025.",
     starterQuery:"SELECT strftime('%Y-%m', order_date) AS month,\n       COUNT(*) AS orders\nFROM orders\nWHERE status = 'Shipped'\nGROUP BY month\nORDER BY month;",
     hint:"Use a CTE to calculate shipped net revenue for each month, then apply SUM(revenue) OVER with an ordered frame.",
+    hints:["Build one row per shipped month with a CTE and calculate net revenue after discount.","In the outer query, use SUM(revenue) OVER (ORDER BY month ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)."],
     solution:"WITH monthly AS (SELECT strftime('%Y-%m', order_date) AS month, ROUND(SUM(quantity * unit_price * (1 - discount)), 2) AS revenue FROM orders WHERE status = 'Shipped' GROUP BY month) SELECT month, revenue, ROUND(SUM(revenue) OVER (ORDER BY month ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 2) AS running_revenue FROM monthly ORDER BY month;",
     expectedColumns:["month","revenue","running_revenue"],
     expectedRows:[["2025-01",610,610],["2025-02",399,1009],["2025-03",255,1264],["2025-04",96,1360],["2025-05",153,1513],["2025-06",300,1813]]
@@ -199,6 +203,7 @@ export const courseLessons = [
     challenge:"For shipped orders, return monthly revenue, previous month revenue (use zero for January), and the change from the previous month.",
     starterQuery:"SELECT strftime('%Y-%m', order_date) AS month,\n       COUNT(*) AS orders\nFROM orders\nWHERE status = 'Shipped'\nGROUP BY month\nORDER BY month;",
     hint:"Aggregate shipped net revenue in a CTE. In the outer query subtract COALESCE(LAG(revenue) OVER (ORDER BY month), 0) from revenue.",
+    hints:["First reduce shipped orders to one revenue value per month.","Use LAG(revenue) OVER (ORDER BY month); wrap it in COALESCE(..., 0) for January and subtract it from revenue."],
     solution:"WITH monthly AS (SELECT strftime('%Y-%m', order_date) AS month, ROUND(SUM(quantity * unit_price * (1 - discount)), 2) AS revenue FROM orders WHERE status = 'Shipped' GROUP BY month) SELECT month, revenue, COALESCE(LAG(revenue) OVER (ORDER BY month), 0) AS previous_revenue, ROUND(revenue - COALESCE(LAG(revenue) OVER (ORDER BY month), 0), 2) AS change FROM monthly ORDER BY month;",
     expectedColumns:["month","revenue","previous_revenue","change"],
     expectedRows:[["2025-01",610,0,610],["2025-02",399,610,-211],["2025-03",255,399,-144],["2025-04",96,255,-159],["2025-05",153,96,57],["2025-06",300,153,147]]
@@ -211,6 +216,7 @@ export const courseLessons = [
     challenge:"Return the two customers with the highest shipped net revenue and their revenue, highest first.",
     starterQuery:"SELECT c.name, COUNT(o.id) AS order_count\nFROM customers c\nJOIN orders o ON o.customer_id = c.id\nGROUP BY c.id, c.name;",
     hint:"Join customers to orders, filter to Shipped, sum the discounted line sales, group by customer, and limit to two.",
+    hints:["Join customers and orders by customer ID, and keep only Shipped rows.","Sum quantity × unit price × (1 − discount), group by customer, sort the revenue descending, then limit to two."],
     solution:"SELECT c.name, ROUND(SUM(o.quantity * o.unit_price * (1 - o.discount)), 2) AS revenue FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.status = 'Shipped' GROUP BY c.id, c.name ORDER BY revenue DESC LIMIT 2;",
     expectedColumns:["name","revenue"],
     expectedRows:[["Cedar Group",648],["Alder Co",480]]
