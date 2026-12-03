@@ -168,6 +168,42 @@ export const courseLessons = [
     expectedRows:[["2025-01",2],["2025-02",1],["2025-03",2],["2025-04",1],["2025-05",1],["2025-06",1]]
   },
   {
+    id:"conditional-aggregation", level:"Intermediate", title:"Build KPI summaries with conditional aggregation", time:"22 min",
+    objective:"Calculate several business metrics in one grouped query.",
+    explanation:"Conditional aggregation combines CASE with aggregate functions. COUNT(CASE WHEN ... THEN 1 END) counts rows that meet a rule, while SUM(CASE WHEN ... THEN amount ELSE 0 END) totals only matching values. This is useful for compact KPI tables and avoids running a separate query for every metric.",
+    example:"SELECT\n  COUNT(*) AS all_orders,\n  COUNT(CASE WHEN status = 'Shipped' THEN 1 END) AS shipped,\n  COUNT(CASE WHEN status = 'Pending' THEN 1 END) AS pending\nFROM orders;",
+    challenge:"Return one row with total orders, shipped orders, pending orders and returned orders.",
+    starterQuery:"SELECT COUNT(*) AS all_orders\nFROM orders;",
+    hint:"Add three COUNT(CASE WHEN status = ... THEN 1 END) expressions, one for each status.",
+    solution:"SELECT COUNT(*) AS all_orders, COUNT(CASE WHEN status = 'Shipped' THEN 1 END) AS shipped_orders, COUNT(CASE WHEN status = 'Pending' THEN 1 END) AS pending_orders, COUNT(CASE WHEN status = 'Returned' THEN 1 END) AS returned_orders FROM orders;",
+    expectedColumns:["all_orders","shipped_orders","pending_orders","returned_orders"],
+    expectedRows:[[11,8,2,1]]
+  },
+  {
+    id:"running-totals", level:"Advanced", title:"Calculate running totals with window frames", time:"25 min",
+    objective:"Track cumulative revenue while keeping each month as a separate row.",
+    explanation:"A window frame controls which rows contribute to a window calculation. SUM(revenue) OVER (ORDER BY month ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) adds the current month to every earlier month. Unlike GROUP BY, the window calculation preserves each monthly result. The explicit frame makes the intended running-total behavior clear.",
+    example:"WITH monthly AS (\n  SELECT month, SUM(net_sales) AS revenue\n  FROM monthly_orders\n  GROUP BY month\n)\nSELECT month, revenue,\n  SUM(revenue) OVER (ORDER BY month ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_revenue\nFROM monthly;",
+    challenge:"Show shipped net revenue by month and its cumulative total from January through June 2025.",
+    starterQuery:"SELECT strftime('%Y-%m', order_date) AS month,\n       COUNT(*) AS orders\nFROM orders\nWHERE status = 'Shipped'\nGROUP BY month\nORDER BY month;",
+    hint:"Use a CTE to calculate shipped net revenue for each month, then apply SUM(revenue) OVER with an ordered frame.",
+    solution:"WITH monthly AS (SELECT strftime('%Y-%m', order_date) AS month, ROUND(SUM(quantity * unit_price * (1 - discount)), 2) AS revenue FROM orders WHERE status = 'Shipped' GROUP BY month) SELECT month, revenue, ROUND(SUM(revenue) OVER (ORDER BY month ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 2) AS running_revenue FROM monthly ORDER BY month;",
+    expectedColumns:["month","revenue","running_revenue"],
+    expectedRows:[["2025-01",610,610],["2025-02",399,1009],["2025-03",255,1264],["2025-04",96,1360],["2025-05",153,1513],["2025-06",300,1813]]
+  },
+  {
+    id:"period-over-period", level:"Advanced", title:"Compare periods with LAG", time:"25 min",
+    objective:"Measure month-over-month change without joining a table to itself.",
+    explanation:"LAG reads a value from an earlier row in the ordered window. First aggregate the data to one row per month, then use LAG(revenue) OVER (ORDER BY month) to compare each month with its predecessor. The first month has no previous value, so COALESCE can treat it as zero when calculating an initial change from baseline.",
+    example:"SELECT month, revenue,\n  LAG(revenue) OVER (ORDER BY month) AS previous_month\nFROM monthly_revenue;",
+    challenge:"For shipped orders, return monthly revenue, previous month revenue (use zero for January), and the change from the previous month.",
+    starterQuery:"SELECT strftime('%Y-%m', order_date) AS month,\n       COUNT(*) AS orders\nFROM orders\nWHERE status = 'Shipped'\nGROUP BY month\nORDER BY month;",
+    hint:"Aggregate shipped net revenue in a CTE. In the outer query subtract COALESCE(LAG(revenue) OVER (ORDER BY month), 0) from revenue.",
+    solution:"WITH monthly AS (SELECT strftime('%Y-%m', order_date) AS month, ROUND(SUM(quantity * unit_price * (1 - discount)), 2) AS revenue FROM orders WHERE status = 'Shipped' GROUP BY month) SELECT month, revenue, COALESCE(LAG(revenue) OVER (ORDER BY month), 0) AS previous_revenue, ROUND(revenue - COALESCE(LAG(revenue) OVER (ORDER BY month), 0), 2) AS change FROM monthly ORDER BY month;",
+    expectedColumns:["month","revenue","previous_revenue","change"],
+    expectedRows:[["2025-01",610,0,610],["2025-02",399,610,-211],["2025-03",255,399,-144],["2025-04",96,255,-159],["2025-05",153,96,57],["2025-06",300,153,147]]
+  },
+  {
     id:"capstone", level:"Advanced", title:"Capstone: turn questions into analysis", time:"40 min",
     objective:"Combine filtering, joins, aggregation and ranking to answer a business question.",
     explanation:"A good analysis starts with a clear question and a defined metric. Here, find the two customers with the highest shipped net revenue. Exclude returns, calculate discounts consistently, aggregate at customer level, then sort the result. Verify the query before presenting its conclusion.",

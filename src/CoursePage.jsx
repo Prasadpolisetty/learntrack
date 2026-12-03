@@ -54,10 +54,10 @@ export default function CoursePage({ progress = {}, onComplete }) {
     <div className="page-intro course-intro">
       <span className="eyebrow">LEARN SQL BY DOING</span>
       <h1>From first query<br/><span>to advanced analysis.</span></h1>
-      <p>A complete, original course with clear lessons and a live SQL playground. Your queries run privately in this browser; no DataCamp account is needed.</p>
+      <p>An end-to-end SQL course that moves from essential query skills into business analytics, CTEs and advanced window functions. Practice in the live SQL playground; no DataCamp account is needed.</p>
     </div>
     <div className="course-summary glass-panel">
-      <div className="course-summary-copy"><span className="eyebrow">ASSOCIATE DATA ANALYST · SQL</span><strong>{completedCount} of {courseLessons.length} lessons complete</strong><span>Beginner to advanced · {practiceTables.length} sample tables · about 5 hours</span></div>
+      <div className="course-summary-copy"><span className="eyebrow">ASSOCIATE DATA ANALYST · SQL</span><strong>{completedCount} of {courseLessons.length} lessons complete</strong><span>Foundations through advanced analytics · {practiceTables.length} sample tables · about 7 hours</span></div>
       <div className="course-summary-meter"><b>{percent}%</b><div className="progress-line"><span style={{width:percent+"%"}}/></div></div>
     </div>
     <div className="course-workspace">
