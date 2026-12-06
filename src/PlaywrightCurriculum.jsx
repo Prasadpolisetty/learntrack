@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft, ArrowRight, BookOpenCheck, BriefcaseBusiness, Check, CheckCircle2,
   ChevronDown, ClipboardCheck, Copy, ExternalLink, Lightbulb, LockKeyhole,
@@ -24,8 +24,11 @@ function chooseQuestions(items, count) {
 export default function PlaywrightCurriculum({ progress, setProgress, notify }) {
   const saved = progress.qaCurriculum || {};
   const passedDays = completeCount(saved);
-  const firstOpenIndex = qaLessons.findIndex(lesson => !passed(saved, lesson.day));
-  const unlockedThrough = firstOpenIndex < 0 ? qaLessons.length - 1 : firstOpenIndex;
+  const topicFrontier = qaLessons.findIndex(lesson => !passed(saved, lesson.day));
+  const pendingSubject = qaSubjects.find(subject => subject.days.every(day => passed(saved, day)) && !saved.subjectPassed?.[subject.id]);
+  const subjectGateIndex = pendingSubject ? Math.max(...pendingSubject.days) - 1 : qaLessons.length - 1;
+  const firstOpenIndex = Math.min(topicFrontier < 0 ? qaLessons.length - 1 : topicFrontier, subjectGateIndex);
+  const unlockedThrough = firstOpenIndex;
   const [selectedDay, setSelectedDay] = useState(Math.max(0, firstOpenIndex));
   const [quiz, setQuiz] = useState(initialQuiz);
   const [answers, setAnswers] = useState({});
@@ -73,6 +76,7 @@ export default function PlaywrightCurriculum({ progress, setProgress, notify }) 
       updateState({ topicPassed: { ...(current.topicPassed || {}), [quiz.day]: true }, topicBest: { ...(current.topicBest || {}), [quiz.day]: Math.max(percent, current.topicBest?.[quiz.day] || 0) } });
     } else if (quiz.kind === "subject") {
       updateMap("subjectScores", quiz.subjectId, { score, total: quiz.questions.length, percent, passed: didPass, at: new Date().toISOString() });
+      if (didPass) updateMap("subjectPassed", quiz.subjectId, true);
     } else if (quiz.kind === "weekly") {
       updateMap("weeklyScores", quiz.weekId, { score, total: quiz.questions.length, percent, at: new Date().toISOString() });
     } else if (quiz.kind === "final") {
@@ -80,7 +84,11 @@ export default function PlaywrightCurriculum({ progress, setProgress, notify }) 
     }
     setResult({ score, total: quiz.questions.length, percent, passed: didPass });
     if (quiz.kind === "topic" && didPass && quiz.day < qaLessons.length) setSelectedDay(quiz.day);
-    if (quiz.kind === "topic" && didPass) notify("Topic passed. The next day is now available.");
+    if (quiz.kind === "topic" && didPass) {
+      const subject = qaSubjects.find(item => item.days.includes(quiz.day));
+      const subjectNeedsPass = subject?.days.at(-1) === quiz.day && !saved.subjectPassed?.[subject.id];
+      notify(subjectNeedsPass ? "Topic passed. Pass the subject assessment to unlock the next subject." : "Topic passed. The next day is now available.");
+    }
   };
 
   const copyTutorPrompt = async () => {
@@ -96,7 +104,7 @@ export default function PlaywrightCurriculum({ progress, setProgress, notify }) 
   };
 
   const allTopicsDone = passedDays === qaLessons.length;
-  const allSubjectsPassed = qaSubjects.every(subject => !!progress.qaCurriculum?.subjectScores?.[subject.id]?.passed);
+  const allSubjectsPassed = qaSubjects.every(subject => !!saved.subjectPassed?.[subject.id]);
   const currentQuestion = quiz.questions[questionIndex];
   const currentAnswer = answers[questionIndex];
 
@@ -133,8 +141,8 @@ export default function PlaywrightCurriculum({ progress, setProgress, notify }) 
         <div className="qa-question-progress"><span style={{ width: `${(questionIndex + 1) / quiz.questions.length * 100}%` }}/></div>
         <span className="qa-question-kicker">QUESTION {String(questionIndex + 1).padStart(2, "0")}</span>
         <h3>{currentQuestion?.prompt}</h3>
-        <div className="qa-answer-list" role="radiogroup" aria-label="Answer options">
-          {currentQuestion?.options.map((option, index) => <button key={index} role="radio" aria-checked={currentAnswer === index} className={currentAnswer === index ? "qa-answer-option qa-answer-selected" : "qa-answer-option"} onClick={() => setAnswers(value => ({ ...value, [questionIndex]: index }))}><span>{String.fromCharCode(65 + index)}</span>{option.text}</button>)}
+        <div className="qa-answer-list">
+          {currentQuestion?.options.map((option, index) => <button key={index} type="button" aria-pressed={currentAnswer === index} className={currentAnswer === index ? "qa-answer-option qa-answer-selected" : "qa-answer-option"} onClick={() => setAnswers(value => ({ ...value, [questionIndex]: index }))}><span>{String.fromCharCode(65 + index)}</span>{option.text}</button>)}
         </div>
         <div className="qa-question-actions"><button className="outline-button" disabled={questionIndex === 0} onClick={() => setQuestionIndex(value => value - 1)}><ArrowLeft size={15}/> Previous</button><span>{Object.keys(answers).length} answered</span>{questionIndex < quiz.questions.length - 1 ? <button className="jade-button" disabled={currentAnswer === undefined} onClick={() => setQuestionIndex(value => value + 1)}>Next <ArrowRight size={15}/></button> : <button className="jade-button" disabled={currentAnswer === undefined} onClick={submitQuiz}>Submit assessment <Check size={15}/></button>}</div>
       </div>}
@@ -167,7 +175,7 @@ export default function PlaywrightCurriculum({ progress, setProgress, notify }) 
         </article>
       </div>
 
-      <section className="qa-assessments-section"><div><span className="qa-small-label">CHECK YOUR RETENTION</span><h2>Weekly and subject assessments</h2><p>Topic checks gate each new day. Subject assessments require 30 questions and an 80% pass. Weekly assessments are formative reviews with 20 questions.</p></div>
+      <section className="qa-assessments-section"><div><span className="qa-small-label">CHECK YOUR RETENTION</span><h2>Weekly and subject assessments</h2><p>Topic checks gate each new day. Pass each 30-question subject assessment with 80% before the next subject unlocks. Weekly reviews have 20 questions and are formative.</p></div>
         <div className="qa-assessment-groups"><div className="qa-assessment-group"><h3>Weekly review</h3>{qaWeeks.map(week => { const ready = week.days.every(day => passed(saved, day)); const score = saved.weeklyScores?.[week.id]; return <button className="qa-assessment-row" key={week.id} disabled={!ready} onClick={() => startWeekQuiz(week)}><span><b>{week.title}</b><small>{ready ? score ? `Latest: ${score.percent}% · 20 questions` : "20 questions · unlocked" : `${week.days.filter(day => passed(saved, day)).length}/${week.days.length} topics passed`}</small></span>{ready ? <ArrowRight size={16}/> : <LockKeyhole size={14}/>}</button>; })}</div>
           <div className="qa-assessment-group"><h3>Subject assessment</h3>{qaSubjects.map(subject => { const ready = subject.days.every(day => passed(saved, day)); const score = saved.subjectScores?.[subject.id]; return <button className="qa-assessment-row" key={subject.id} disabled={!ready} onClick={() => startSubjectQuiz(subject)}><span><b>{subject.title}</b><small>{ready ? score ? `Latest: ${score.percent}% · ${score.passed ? "passed" : "retry needed"}` : "30 questions · pass with 24/30" : `${subject.days.filter(day => passed(saved, day)).length}/${subject.days.length} topics passed`}</small></span>{ready ? <ArrowRight size={16}/> : <LockKeyhole size={14}/>}</button>; })}</div>
           <div className="qa-final-assessment"><span><Trophy size={21}/></span><div><h3>Professional final · 60 questions</h3><p>{progress.qaCurriculum?.finalScore ? `Latest result: ${progress.qaCurriculum.finalScore.percent}%${progress.qaCurriculum.finalScore.passed ? " · passed" : " · 85% required"}` : "Mixed theory and judgement · pass with 51/60 (85%)."}</p>{allTopicsDone && !allSubjectsPassed && <small>Pass all five subject assessments to unlock the final.</small>}</div><button className="jade-button" disabled={!allTopicsDone || !allSubjectsPassed} onClick={startFinalQuiz}>{progress.qaCurriculum?.finalScore ? "Retake final" : "Start final"} <ArrowRight size={15}/></button></div>
