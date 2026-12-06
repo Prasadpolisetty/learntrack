@@ -2174,3 +2174,5 @@ body {
 .site-shell .qa-assessment-row{border-color:rgba(255,255,255,.17)}.site-shell .qa-assessment-row svg{color:#6bd6a0!important}.site-shell .qa-competency-note{border-color:rgba(255,255,255,.18)}
 
 .site-shell .qa-phase li button:disabled{opacity:1;color:#455a4b;background:rgba(255,255,255,.25)}.site-shell .qa-phase li button:disabled .qa-day-marker{color:#526b59;background:#f5f8f5;border-color:#91a99a}
+
+.site-shell .qa-page .qa-phase li button:disabled{opacity:1!important;color:#334b3a!important;background:rgba(255,255,255,.78)!important}.site-shell .qa-page .qa-phase li button:disabled .qa-day-name{color:#334b3a!important}.site-shell .qa-page .qa-phase li button:disabled .qa-day-marker{color:#526b59!important;background:#f5f8f5!important;border-color:#91a99a!important}
