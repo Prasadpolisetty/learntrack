@@ -2172,3 +2172,5 @@ body {
 .site-shell .qa-practice-section{background:rgba(18,45,30,.88);border:1px solid rgba(129,207,155,.2)}.site-shell .qa-practice-button,.site-shell .qa-practice-done,.site-shell .qa-hint-toggle,.site-shell .qa-back-button{color:#d8f5e1!important}
 .site-shell .qa-tutor-strip .outline-button{color:#e9f3ec!important;background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.25)!important}
 .site-shell .qa-assessment-row{border-color:rgba(255,255,255,.17)}.site-shell .qa-assessment-row svg{color:#6bd6a0!important}.site-shell .qa-competency-note{border-color:rgba(255,255,255,.18)}
+
+.site-shell .qa-phase li button:disabled{opacity:1;color:#455a4b;background:rgba(255,255,255,.25)}.site-shell .qa-phase li button:disabled .qa-day-marker{color:#526b59;background:#f5f8f5;border-color:#91a99a}
