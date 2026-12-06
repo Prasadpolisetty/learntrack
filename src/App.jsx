@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import heroBackground from "./learntrack-hero.webp";
 import {
   Activity, ArrowDownToLine, ArrowRight, ArrowUpRight, BookOpen,
-  BookOpenCheck, CalendarDays, Check, CheckCircle2, ChevronDown,
+  BookOpenCheck, CalendarDays, Check, CheckCircle2, ChevronDown, ClipboardCheck,
   ChevronRight, CircleDot, Clock3, Code2, Database, ExternalLink,
   FileText, GraduationCap, Layers3, Play, RotateCcw, Search,
   Sparkles, Target, Video, X
 } from "lucide-react";
+import PlaywrightCurriculum from "./PlaywrightCurriculum.jsx";
 
 const roadmap = [
   ["SQL","Week 1","Introduction to databases and SQL","Understand databases, tables, rows, columns and keys.",["Explain database, table, row and column.","Identify a primary key and a foreign key."],["https://www.w3schools.com/sql/","https://sqlbolt.com/"]],
@@ -87,7 +88,8 @@ const navItems = [
   ["roadmap","Roadmap",CalendarDays],
   ["resources","Resources",BookOpen],
   ["project","Project",Target],
-  ["progress","Progress",Activity]
+  ["progress","Progress",Activity],
+  ["qa","QA Curriculum",ClipboardCheck]
 ];
 
 function readSaved() {
@@ -215,6 +217,8 @@ function App() {
         percent={percent} projectDone={projectDone} nextIndex={nextIndex} nextDay={nextDay}
         progress={progress} navigate={navigate} setFilter={setFilter} setExpanded={setExpanded}
       />}
+
+      {page==="qa" && <PlaywrightCurriculum progress={progress} setProgress={setProgress} notify={notify}/>}
 
       {page==="progress" && <ProgressPage
         completedDays={completedDays} completedTasks={completedTasks} totalTasks={totalTasks}
